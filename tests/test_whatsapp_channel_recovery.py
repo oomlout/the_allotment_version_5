@@ -79,3 +79,26 @@ def test_store_binds_only_opted_in_channel_and_signs_runtime(store):
     recipe=store.plugins()['whatsapp_channel']
     assert recipe['channel_search_runtime']==recovery.stamp()
     assert all('channel_search_runtime' not in v for k,v in store.plugins().items() if k!='whatsapp_channel')
+
+
+@pytest.mark.parametrize('legacy', [True, False])
+def test_verified_channel_caption_accepts_both_layouts(legacy):
+    s = session()
+    s.target_checked = s.image_pasted = True
+    match = object()
+    missing = ValueError("Could not find 'Add a caption' on screen. See OCR screenshots; no click made.")
+    s.find_text.side_effect = [missing, match] if legacy else [match]
+    recovery.visual_focus(s, text='Add a caption', region=[.5,.79,.83,.92], caption_fallback='Type an update')
+    s.click_match.assert_called_once_with(match)
+    assert s.focused
+    assert s.find_text.call_args.kwargs['text'] == ('Type an update' if legacy else 'Add a caption')
+
+
+def test_caption_guard_failure_does_not_retry_or_click():
+    s = session()
+    s.target_checked = s.image_pasted = True
+    s.find_text.side_effect = DesktopStopped('focus changed')
+    with pytest.raises(DesktopStopped):
+        recovery.visual_focus(s, text='Add a caption', region=[.5,.79,.83,.92], caption_fallback='Type an update')
+    assert s.find_text.call_count == 1
+    s.click_match.assert_not_called()

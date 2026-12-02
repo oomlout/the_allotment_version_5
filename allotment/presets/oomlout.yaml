@@ -84,5 +84,11 @@ destinations:
     account_id: oomlout
     profile_url: https://www.patreon.com/c/oomlout
     publish_profile_link: false
-    content_kind: quip
+    content_kind: post
     keep_page_unpublished: true
+  reddit:
+    account_id: oomloutoomlout
+    expected_account: oomloutoomlout
+    profile_url: https://www.reddit.com/r/oomlout/
+    target_name: r/oomlout
+    target_url: https://www.reddit.com/r/oomlout/submit/

@@ -2,6 +2,8 @@ from io import BytesIO
 from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import urlparse, unquote
+from email.utils import parsedate_to_datetime
+from xml.etree import ElementTree
 import zipfile
 import pytest
 from PIL import Image
@@ -59,6 +61,37 @@ def test_follow_uses_public_preferences_and_current_url_without_private_targets(
     output=build_site(store,NS,USER)
     text=(output/'follow/index.html').read_text(encoding='utf-8')
     assert 'channel/new' in text and 'channel/old' not in text and 'secret' not in text and 'patreon.com' not in text
+
+
+def test_rss_export_uses_public_urls_and_stable_ids(store):
+    from bs4 import BeautifulSoup
+    from datetime import datetime
+    from urllib.parse import urljoin
+    profile = store.profile(NS, USER)
+    base = 'https://example.org/some/garden/'
+    profile['site_url'] = base.rstrip('/')
+    write_yaml(store.repo(NS, USER) / 'profile.yaml', profile)
+    post = make_post(store, 'Tools & files <sample>')
+    store.save_draft(NS, USER, 'PRIVATE DRAFT')
+    output = build_site(store, NS, USER)
+    with zipfile.ZipFile(store.root / 'website_static/the_allotment.zip') as archive:
+        data = archive.read('feed.xml')
+        assert data == (output / 'feed.xml').read_bytes()
+        assert b'PRIVATE DRAFT' not in data
+        for filename in (name for name in archive.namelist() if name.endswith('.html')):
+            page = BeautifulSoup(archive.read(filename), 'html.parser')
+            for element in [page.select_one('link[type="application/rss+xml"]'), page.select_one('a[href$="feed.xml"]')]:
+                assert urljoin(base + filename, element['href']) == base + 'feed.xml'
+    channel = ElementTree.fromstring(data).find('channel')
+    assert channel.findtext('link') == base
+    item, = channel.findall('item')
+    assert item.findtext('link') == base + f"p/{post['id']}/index.html"
+    assert item.findtext('guid') == f"{NS}/{USER}/{post['id']}"
+    assert item.findtext('title') == post['text']
+    assert parsedate_to_datetime(item.findtext('pubDate')) == datetime.fromisoformat(post['published_at']).replace(microsecond=0)
+    description = BeautifulSoup(item.findtext('description'), 'html.parser')
+    assert description.p.get_text() == post['text']
+    assert (output / description.img['src'].removeprefix(base)).is_file()
 
 
 def test_all_relative_links_and_assets_resolve_and_text_is_escaped(store):
@@ -136,6 +169,15 @@ def test_export_browses_offline_and_under_a_subdirectory_at_mobile_and_desktop(s
                     assert page.locator('.follow-card').count()==1
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                     assert page.locator('.platform-logo').evaluate('(img)=>img.complete && img.naturalWidth > 0')
+                    page.get_by_role('navigation',name='Main navigation').get_by_role('link',name='Guides').click()
+                    assert page.get_by_role('heading',name='How The Allotment works').is_visible()
+                    assert page.locator('.public-guide a').get_attribute('href')=='https://github.com/oomlout/the_allotment_version_5'
+                    page.get_by_role('navigation',name='Guides',exact=True).get_by_role('link',name='Publish a post').click()
+                    assert page.get_by_role('heading',name='Publish a post').is_visible()
+                    assert page.locator('.public-guide a').get_attribute('href')=='https://github.com/oomlout/the_allotment_version_5'
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    page.get_by_role('navigation',name='Guides',exact=True).get_by_role('link',name='How it works').click()
+                    assert page.url==base+'guides/index.html'
             assert errors==[]
             browser.close()
     finally:

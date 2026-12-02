@@ -20,16 +20,16 @@ steps:
 - command: prepare_visual_identity
   # Navigation already checks the exact URL; verify the account and owner here.
   region:
-  - 0.39
-  - 0.13
-  - 0.55
-  - 0.20
+  - 0.33
+  - 0.12
+  - 0.62
+  - 0.23
   owner_text: Edit Profile
   owner_region:
-  - 0.30
-  - 0.28
-  - 0.55
-  - 0.36
+  - 0.26
+  - 0.22
+  - 0.62
+  - 0.40
 - command: prepare_open
   # Sidebar Post opens a new composer; it is not the final Share control.
   # Match the icon alone across the sidebar so labels/spacing can change.
@@ -50,12 +50,13 @@ steps:
   file_picker: true
 - command: prepare_upload_image
 - command: prepare_open
+  # Match the two framing corners inside the button, independent of the photo behind it.
   template: crop.png
   region:
-  - 0.27
-  - 0.78
-  - 0.36
-  - 0.94
+  - 0.23
+  - 0.71
+  - 0.42
+  - 0.95
 - command: prepare_open
   text: Original
   # Keep this low-contrast label isolated from the adjacent icon and photo;

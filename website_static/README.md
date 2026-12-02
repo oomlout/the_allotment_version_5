@@ -16,9 +16,15 @@ The shared export folder contains the most recently built/downloaded garden. Dow
 
 ## Upload
 
-Extract **the contents** of `the_allotment.zip` into `/allotment/` on your web host. Open `https://your-domain.example/allotment/`. It also works in another subfolder or at a domain root. Explicit relative `index.html` links work without rewrite rules, Flask, JavaScript, a CDN or an external font service. You can also open `dist/index.html` directly on your computer.
+In Studio’s **Website** settings, enter the full **Public site URL for RSS and QR codes**, including its hosting folder. For oomlout this is `https://oomlout.com/the_allotment/`. Build the site and extract **the contents** of `the_allotment.zip` into that folder on your host. You can also open `dist/index.html` directly on your computer.
+
+Each build includes an RSS 2.0 feed at `feed.xml` when a public site URL is set. Readers can subscribe from the feed or Follow page. The feed uses the public URL for post links and images, including when opened from a local preview.
+
+The **the_allotment badge** link on the Follow page opens the square PNG at `follow/follow-poster.png`. Its centre shows the garden’s display name, avatar and public site QR code. The spokes lead to QR codes for the public profiles and the RSS feed, with a logo beyond each code. Change the website accent for the full poster background or open **QR poster colours** to adjust the labels and highlight, then choose **Save & build website** to regenerate it.
 
 The site includes one feed, a full page per published post, tag pages, and a Follow page. Images in the feed open their post. Full-size attachments open from the post page. Video uses native controls. The feed uses generated WebP previews where possible; animated images retain their animation. Original post files and saved crop choices are not changed.
+
+Choose **Guides** on any page to read how The Allotment works or how to publish a post. The two pages give a short introduction and link to the [project repository](https://github.com/oomlout/the_allotment_version_5) for full details.
 
 Only published garden content is exported. Local drafts, account files, automation evidence and browser targets are not copied. Follow links come from the public profile, with explicit public-link account preferences taking precedence. A destination with `publish_profile_link: false` is excluded. Set that preference in Sowing configuration to control public visibility. No follow links are inferred from private chat destinations.
 

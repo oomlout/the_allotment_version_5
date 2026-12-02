@@ -28,18 +28,19 @@ def test_browser_draft_media_publish_worker_theme_and_static_download(studio):
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     base = origin + "/g/the_allotment/oomlout_main"
     page.goto(base + "/compose/")
-    page.get_by_label("Post text", exact=True).fill("A real browser test 🌱")
+    page.get_by_role("button",name="Edit Short post",exact=True).click()
+    page.get_by_label("Short post", exact=True).fill("A real browser test 🌱")
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1EAAAAASUVORK5CYII=")
     page.locator('input[name="media"]').set_input_files({"name": "test.png", "mimeType": "image/png", "buffer": png})
-    page.get_by_role("button", name="Save draft", exact=True).click()
+    page.get_by_role("button", name="Plant seed", exact=True).click()
     page.get_by_text("Draft saved locally.", exact=True).wait_for()
     assert len(store.drafts("the_allotment", "oomlout_main")) == 1
     assert store.posts("the_allotment", "oomlout_main") == []
     assert page.locator(".single-post img").evaluate("image => image.complete && image.naturalWidth > 0")
-    assert page.get_by_role('heading',name='Sow',exact=True).count()==1
+    assert page.get_by_role('heading',name='Sow seed',exact=True).count()==1
     page.get_by_role('button',name='Publish locally',exact=True).click()
     page.get_by_role("button", name="Launch", exact=True).click()
-    page.get_by_role("heading", name="Post", exact=True).wait_for()
+    page.get_by_role("heading", name="Seed", exact=True).wait_for()
     expect(page.locator('#job-run-state')).to_have_text('Complete',timeout=15000)
     assert len(store.jobs("the_allotment", "oomlout_main")) == 1
     assert store.jobs('the_allotment','oomlout_main')[0]['actions']['static']['status']=='succeeded'
@@ -58,7 +59,7 @@ def test_browser_draft_media_publish_worker_theme_and_static_download(studio):
     assert page.locator(".post-text").inner_text() == "A real browser test 🌱"
     assert page.locator(".post-text").evaluate("el => getComputedStyle(el).color") == "rgb(18, 52, 86)"
     assert page.locator(".media-grid img").evaluate("image => image.complete && image.naturalWidth > 0")
-    page.get_by_role("link", name="View post", exact=True).click()
+    page.get_by_role("link", name="View seed", exact=True).click()
     assert page.locator(".post-text").inner_text() == "A real browser test 🌱"
     page.close()
 

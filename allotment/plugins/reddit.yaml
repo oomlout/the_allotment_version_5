@@ -1,0 +1,71 @@
+id: reddit
+name: Reddit
+badge: R
+base_url: https://www.reddit.com
+schema_version: 2
+engine: oomlout_roboclick_prepare
+sending_enabled: false
+editable: false
+verification: checked_draft_required
+max_chars: 40000
+max_media: 1
+media_types: [image]
+target_required: true
+target_kind: subreddit
+target_label: Subreddit
+target_path_pattern: '/r/[A-Za-z0-9_]{2,21}/submit/?'
+target_hint: Use the community name with r/ and its exact Reddit submission page.
+setup_note: Prepares a headline, body and one optional image. Review the draft and click Post yourself.
+handle_pattern: "[A-Za-z0-9_-]{3,20}"
+preparation_ready: true
+steps:
+- command: prepare_navigate
+  label: Check the Reddit owner profile
+  url: '{{ base_url }}/user/{{ handle }}/'
+  seconds: 4
+- command: prepare_identity
+  label: Check the profile handle and owner settings
+  selector: '#search-input-remove-filter'
+  owner_selector: 'a[href$="/settings/profile"]:-soup-contains("Update")'
+  owner_text: Update
+- command: prepare_navigate
+  label: Open the configured subreddit composer
+  url: '{{ target_url }}'
+  seconds: 3
+- command: prepare_target
+  label: Check the selected community and signed-in draft owner
+  selector: '#post-submit-community-picker button'
+  kind_selector: 'drafts-modal[prefixed-name]'
+  kind_attribute: prefixed-name
+  kind_pattern: '(?i)^u/{{ handle }}$'
+- command: prepare_visual_focus
+  label: Focus the empty title
+  text: Title
+  region: [0.19, 0.19, 0.55, 0.27]
+- command: prepare_text
+  label: Fill the Reddit headline
+  field: headline
+- command: prepare_verify_text
+  label: Check the headline
+  field: headline
+- command: prepare_visual_focus
+  label: Focus the empty post body
+  text: Body text (optional)
+  region: [0.19, 0.37, 0.60, 0.60]
+- command: prepare_text
+  label: Fill the full post body
+- command: prepare_verify_text
+  label: Check the post body
+- command: prepare_open
+  label: Open the media picker
+  template: attach.png
+  region: [0.20, 0.28, 0.60, 0.55]
+  file_picker: true
+  when: media
+- command: prepare_upload_image
+  label: Attach the image
+  when: media
+- command: prepare_finish
+  label: Verify the preview and leave Post for review
+  region: [0.18, 0.23, 0.62, 0.90]
+  reference_region: [0.25, 0.25, 0.75, 0.75]

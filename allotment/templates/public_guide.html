@@ -1,0 +1,12 @@
+{% extends 'public_base.html' %}
+{% block title %}{{ title }} · The Allotment{% endblock %}
+{% block description %}{{ title }}{% endblock %}
+{% block content %}
+<nav class="guide-nav" aria-label="Guides">
+  <a href="index.html" {% if guide=='index.html' %}aria-current="page"{% endif %}>How it works</a>
+  <a href="posting.html" {% if guide=='posting.html' %}aria-current="page"{% endif %}>Publish a post</a>
+</nav>
+<article class="public-guide"><h1>{{ title }}</h1>
+  <p>{{ summary }}</p>
+  <p><a href="https://github.com/oomlout/the_allotment_version_5">Full documentation on GitHub ↗</a></p></article>
+{% endblock %}

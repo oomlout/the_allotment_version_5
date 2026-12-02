@@ -118,12 +118,13 @@ steps:
   when: media
 - command: prepare_visual_focus
   label: Focus image caption
-  text: Type an update
+  text: Add a caption
+  caption_fallback: Type an update
   region:
   - 0.5
-  - 0.84
-  - 0.81
-  - 0.89
+  - 0.79
+  - 0.83
+  - 0.92
   when: media
 - command: prepare_text
   label: Paste fixed sample

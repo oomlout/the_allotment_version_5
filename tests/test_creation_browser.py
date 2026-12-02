@@ -23,7 +23,8 @@ def test_create_tag_edit_four_crops_reopen_and_choose_publish_version(studio):
     base=origin+f'/g/{NS}/{USER}'
     page.goto(base+'/compose/')
     assert page.locator('[name="actions"]').count()==0
-    page.get_by_label('Post text',exact=True).fill('Workshop image with URL https://example.com/')
+    page.get_by_role("button",name="Edit Short post",exact=True).click()
+    page.get_by_label('Short post',exact=True).fill('Workshop image with URL https://example.com/')
     page.get_by_text('Add a tag',exact=True).click()
     page.locator('#new-tag-name').fill('Workshop');page.locator('#new-tag-group').fill('Subjects')
     page.get_by_role('button',name='Add tag',exact=True).click()
@@ -68,7 +69,7 @@ def test_create_tag_edit_four_crops_reopen_and_choose_publish_version(studio):
     page.get_by_role('button',name='Close editor',exact=True).click()
     expect(page.locator('#inline-image-editor')).to_be_hidden()
     assert page.locator('[name="tags"]:checked').count()==1
-    page.get_by_role('button',name='Save & view post').click()
+    page.get_by_role('button',name='Save seed',exact=True).click()
     assert not errors,errors
     page.get_by_role('button',name='Publish locally',exact=True).click()
     permalink=page.url
@@ -105,7 +106,9 @@ def test_each_inline_crop_drags_independently_and_post_save_fetches_links(studio
     store,origin,browser=studio;page=browser.new_page(viewport={'width':1440,'height':1000})
     base=origin+f'/g/{NS}/{USER}'
     page.goto(base+'/compose/')
-    page.get_by_label('Post text',exact=True).fill('A linked project')
+    page.get_by_role("button",name="Edit Short post",exact=True).click()
+    page.get_by_label('Short post',exact=True).fill('A linked project')
+    page.get_by_role("button",name="Edit GitHub repository",exact=True).click()
     page.get_by_label('GitHub repository',exact=True).fill('https://github.com/oomlout/project')
     page.get_by_role('button',name='Add link',exact=True).click()
     page.get_by_label('Link 1',exact=True).fill('https://example.com/project')
@@ -126,7 +129,7 @@ def test_each_inline_crop_drags_independently_and_post_save_fetches_links(studio
         after=source.evaluate('image=>image.cropper.getData()')
         assert abs(after['x']-before['x'])+abs(after['y']-before['y'])>2
         crops[key]=after
-    page.get_by_role('button',name='Save draft',exact=True).click()
+    page.get_by_role('button',name='Plant seed',exact=True).click()
     expect(page.get_by_text('Draft saved locally.',exact=True)).to_be_visible()
     post=store.drafts(NS,USER)[0]
     assert len(post['links'])==2 and all(link['status']=='ready' for link in post['links'])
@@ -136,4 +139,33 @@ def test_each_inline_crop_drags_independently_and_post_save_fetches_links(studio
         for coordinate in ('x','y','width','height'):
             assert abs(variants[key]['recipe']['crop'][coordinate]-crops[key][coordinate])<2,(key,coordinate,variants[key]['recipe']['crop'],crops[key])
     assert not store.jobs(NS,USER) and not store.posts(NS,USER)
+    page.close()
+
+
+def test_plant_field_check_saves_and_seed_type_persists(studio):
+    store,origin,browser=studio
+    page=browser.new_page(viewport={'width':390,'height':844})
+    page.goto(f"{origin}/g/{NS}/{USER}/compose/")
+    update=page.get_by_role('radio',name='Update',exact=True)
+    project=page.get_by_role('radio',name='GitHub project',exact=True)
+    expect(update).to_be_checked()
+    project.check()
+    title=page.get_by_label('Title',exact=True)
+    expect(title).to_have_attribute('readonly','')
+    page.get_by_role('button',name='Edit Title').click()
+    title.fill('Field save fixture')
+    page.get_by_role('button',name='Save Title').click()
+    expect(page.locator('#creation-status')).to_have_text('Draft saved.')
+    expect(title).to_have_attribute('readonly','')
+    page.reload()
+    expect(project).to_be_checked()
+    expect(title).to_have_value('Field save fixture')
+    update.check()
+    page.get_by_role('button',name='Save seed',exact=True).click()
+    expect(page.get_by_role('heading',name='Field save fixture')).to_be_visible()
+    seed,=store.drafts(NS,USER)
+    assert seed['seed_kind']=='update' and seed['title']=='Field save fixture'
+    page.get_by_role('link',name='Edit seed',exact=True).click()
+    expect(update).to_be_checked()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.close()

@@ -5,8 +5,11 @@ psutil>=6,<8
 PyAutoGUI>=0.9.54,<1
 pyperclip>=1.9,<2
 Pillow>=11,<13
+qrcode>=7.4,<9
+resvg-py>=0.5,<1
 pytesseract>=0.3.13,<1
 opencv-python-headless>=4.10,<5
+markdown-it-py>=3,<5
 beautifulsoup4>=4.12,<5
 pywin32>=308; sys_platform == "win32"
 pywinauto>=0.6.9,<0.7; sys_platform == "win32"

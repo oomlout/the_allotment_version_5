@@ -41,7 +41,8 @@ def save_review(store, namespace, user, post_id, job_id, action, verdict):
             from .lifecycle import post_folder
             from .sowing import selectable_destinations
             post_folder(store, namespace, user, post_id)
-            if action not in selectable_destinations(store):
+            from .editions import EDITIONS
+            if action not in selectable_destinations(store) and action not in {'edition-'+key for key in EDITIONS}:
                 raise ValueError('Choose an available sowing destination.')
             state = store.destination_states(namespace, user, post_id).get(action, {})
             if state.get('job_id') not in {None, '', 'manual'}:

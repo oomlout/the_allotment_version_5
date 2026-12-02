@@ -70,7 +70,7 @@ def main():
                 from .storage import read_yaml,write_yaml
                 settings=studio_settings(store);settings.pop('garden',None);write_yaml(store.local/'studio.yaml',settings)
             print(f"The Allotment Studio: http://127.0.0.1:{port}")
-            create_app(store.root,garden=args.garden).run(host="127.0.0.1", port=port, debug=False)
+            create_app(store.root,garden=args.garden).run(host="0.0.0.0", port=port, debug=False)
         elif args.command == 'run-job':
             from .storage import read_yaml
             from .job_runs import folder_for

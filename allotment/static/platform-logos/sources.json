@@ -112,5 +112,11 @@
     "collection": "simple",
     "commit": "c8a98c7099c33a8ef8461dd97263235f348e7077",
     "license": "CC0-1.0"
+  },
+  "reddit": {
+    "source": "https://raw.githubusercontent.com/simple-icons/simple-icons/c8a98c7099c33a8ef8461dd97263235f348e7077/icons/reddit.svg",
+    "collection": "simple",
+    "commit": "c8a98c7099c33a8ef8461dd97263235f348e7077",
+    "license": "CC0-1.0"
   }
 }

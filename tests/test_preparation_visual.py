@@ -107,9 +107,9 @@ def test_telegram_channel_and_group_are_distinct(tmp_path):
     with pytest.raises(ValueError):variables_for(group,a,mode='inspect')
 
 
-def test_patreon_is_quip_only_and_cannot_publish_page(tmp_path):
+def test_patreon_supports_creator_posts_and_cannot_publish_page(tmp_path):
     recipe=Store(tmp_path).plugins()['patreon']
-    assert recipe['content_kind']=='quip' and recipe['keep_page_unpublished']
+    assert recipe['content_kind']=='post' and recipe['keep_page_unpublished']
     assert recipe['inspection_only'] and not recipe['sending_enabled']
     assert [s['command'] for s in recipe['steps']]==['prepare_navigate']
 

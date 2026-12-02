@@ -76,6 +76,10 @@ def test_post_page_separates_local_publish_sow_and_overrides(store):
     assert not soup.select_one('[name="actions"][value="git"]').has_attr('disabled')
     for row in soup.select('[data-destination]'):
         if row['data-destination']=='git':continue
+        if row['data-format']=='long_form':
+            assert row.select_one('[name="editions"]').has_attr('disabled')
+            assert 'Save in Platform drafts' in row.text
+            continue
         assert row.select_one('[name="actions"]').has_attr('disabled')
         notice=row.select_one('[data-testing-required]')
         assert not notice.has_attr('hidden') and 'Platform needs testing.' in notice.text

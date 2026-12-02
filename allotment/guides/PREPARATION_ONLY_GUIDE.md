@@ -7,7 +7,7 @@ Studio uses garden cards and one bound garden. Sowing cards contain the default 
 
 ## Boundary
 
-Every platform prepares an unsent draft. Never click a final Post, Send, Share, Publish, Reply or Upload button. Never press Enter in a webpage editor. Do not approve a run for the user. Do not publish the Patreon creator page. Regular Patreon items must be Quips; an unavailable Quip composer is a blocker, not permission to substitute a regular post.
+Every platform prepares an unsent draft. Never click a final Post, Send, Share, Publish, Reply or Upload button. Never press Enter in a webpage editor. Do not approve a run for the user. Do not publish the Patreon creator page. Prepare regular titled Patreon creator posts in Water seed. Audience and publication are manual.
 
 Read `AI_PLATFORM_GUIDE.md` first. Preserve the Bluesky engine and its fingerprint. New platform work belongs in `plugins/*.yaml`, `platform_assets/<platform>/`, and the isolated preparation modules. No AI, browser debugging, Playwright, extensions or DOM control at runtime. Use normal Chrome input, local OCR/image matching and keyboard clipboard capture through oomlout roboclick.
 
@@ -46,6 +46,17 @@ Tumblr chooses its Photo composer for an image and Text for text-only input. Its
 Instagram and Tumblr use padded, control-specific search regions so small layout shifts do not clip labels or icons. Keep unique-match and fresh-pixel checks; widening a region must not allow ambiguous targets. Instagram's Original label stays tightly isolated from its icon and photo, and Next searches stay inside the white header: including surrounding graphics prevents OCR from recognizing these small labels. Navigation already verifies the exact URL, so the immediately following visual identity step checks the account and owner control without copying the same URL again. Tumblr also checks the selected blog in the composer because one account may own several blogs. Retain its caption placeholder template because OCR misses the light text beside the uploaded image. Final text copy-back, image preview and URL checks establish completion; a pixel-identical Post now button is not required. Instagram retains Original crop and both Next transitions to preserve the full image before adding the caption.
 
 For portrait uploads, keep Instagram's Original OCR crop below the rounded menu edge, and let Tumblr's caption search reach below the image. Validate search regions against portrait as well as fixed-sample evidence; the sample's shorter image can hide these failures.
+
+When repairing these controls, replay the screenshot from the failed step:
+
+- Instagram's crop template contains the two corner marks inside the button. Including the translucent surround makes the match depend on the uploaded photograph.
+- Printables' community banner shifts the signed-in account and composer vertically. Search the account sidebar separately from the feed. The Picture template contains the label alone because the adjacent icon can sit on a different baseline.
+- X sometimes draws the blinking caret against the first letter of the empty composer. Match the distinctive word “happening” within the top of the composer after checking the owner profile.
+- WhatsApp Channel shows “Add a caption” or “Type an update” in the media editor. Check the channel's public link and verify the image has been attached before searching for the caption. Only an absent label permits the alternate search.
+
+Reddit checks the owner profile and its settings control, then opens the configured community composer. In keyboard-copied HTML, require the exact community on the picker button and the signed-in username on the drafts dialog. Keep the community URL, subreddit name and posting account separate in Configure. For this garden they are `https://www.reddit.com/r/oomlout/submit/`, `r/oomlout` and `oomloutoomlout`.
+
+Platform text accepts an optional Reddit title. Without one, the first nonempty line supplies the headline. The Reddit field adapter fits it to one line and 300 UTF-16 units. The recipe copies back the headline and the full body separately, including line breaks in the source body. For an image it opens Add images or video, verifies the native picker and checks the preview. The user reviews the resulting tab and handles submission.
 
 WhatsApp currently permits only one active web tab. Do not click **Use here** or start another WhatsApp draft while an existing draft awaits user review. Channel calibration must wait if it would displace a prepared group draft. Preserve the user's active draft and report this platform limitation; do not claim multiple WhatsApp drafts remain independently usable in separate tabs.
 

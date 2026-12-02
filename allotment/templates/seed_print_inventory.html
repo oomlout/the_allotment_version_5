@@ -1,0 +1,8 @@
+{% set inventory=post.get('project_source',{}).get('summary') %}
+{% if inventory %}<details class="seed-print-inventory">
+<summary>Print files and included parts · {{ inventory.plates }} plates</summary>
+{% for volume in inventory.volumes %}<h3>{{ volume.file }}</h3>
+<ol>{% for plate in volume.plates %}<li>{{ plate.name }} · {{ plate.printed_pieces }} printed {{ 'piece' if plate.printed_pieces==1 else 'pieces' }} · <code>{{ plate.part_id }}</code></li>{% endfor %}</ol>
+{% endfor %}
+{% if post.get('github_repo','').startswith('https://github.com/') %}<a href="{{ post.github_repo }}" rel="noopener">Updated project files on GitHub</a>{% endif %}
+</details>{% endif %}

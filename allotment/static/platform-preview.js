@@ -24,7 +24,11 @@
   // A browser history restore can restore <details open>; opening is manual only.
   function resetPreview(){
     panel.open=false;
-    const textPanel=document.getElementById('platform-text-panel');if(textPanel)textPanel.open=false;
+    const textPanel=document.getElementById('platform-text-panel');
+    if(textPanel){
+      textPanel.open=false;
+      textPanel.querySelectorAll('[data-platform-copy]').forEach(card=>card.open=false);
+    }
     images.checked=false;showImages();
   }
   images.addEventListener('change',showImages);

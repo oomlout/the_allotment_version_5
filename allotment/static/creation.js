@@ -43,6 +43,11 @@
   });
 
   const form=document.getElementById('post-form');if(!form)return;
+  const autoFill=form.querySelector('[value="harvest_project"]'),repoInput=form.elements.github_repo;
+  const toggleAutoFill=()=>{autoFill.disabled=!repoInput.value.trim();};
+  repoInput.addEventListener('input',toggleAutoFill);
+  window.addEventListener('pageshow',()=>{autoFill.textContent='Auto-fill files';toggleAutoFill();});
+  toggleAutoFill();
   const frame=document.getElementById('image-editor-frame'),editor=document.getElementById('inline-image-editor'),message=document.getElementById('creation-status');
   let busy=false,submitting=false;
   frame.addEventListener('load',()=>{
@@ -66,27 +71,75 @@
     const ok=await api.savePending();if(!ok)message.textContent='Save the image crops before continuing.';return ok;
   };
   const saveInline=async intent=>{
-    if(busy)return;busy=true;message.textContent='Saving draft…';
+    if(busy)return false;
+    busy=true;message.textContent='Saving draft…';
     try{
-      if(!await saveCrops())return;
+      if(!await saveCrops())return false;
       const data=new FormData(form);data.set('intent',intent);
-      form.querySelectorAll('button,input[type=file]').forEach(el=>el.disabled=true);
+      form.inert=true;
       const response=await fetch(form.action,{method:'POST',body:data,headers:{Accept:'application/json'}});
-      if(!response.ok){const doc=new DOMParser().parseFromString(await response.text(),'text/html');throw new Error(doc.querySelector('.panel p')?.textContent||'Could not save this draft.');}
+      if(!response.ok){
+        if(response.headers.get('Content-Type')?.includes('application/json'))throw new Error((await response.json()).error);
+        const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+        throw new Error(doc.querySelector('.panel p')?.textContent||'Could not save this draft.');
+      }
       const result=await response.json();form.querySelector('[name=post_id]').value=result.post_id;
+      form.elements.existing_seed.value='1';
+      for (const [name, value] of Object.entries(result.filled_fields || {})) {
+        const field = form.elements.namedItem(name);
+        if (field && field.value === data.get(name)) {
+          field.value = value;
+          field.dispatchEvent(new Event('change', {bubbles:true}));
+        }
+      }
+      document.getElementById('seed-resources').innerHTML=result.resources_html;
+      document.getElementById('project-status').innerHTML=result.project_html;
+      form.elements.resources.value='';
       document.getElementById('post-media').innerHTML=result.media_html;
       form.querySelector('[name=media]').value='';document.getElementById('upload-previews').replaceChildren();document.getElementById('file-summary').textContent='';
       history.replaceState(null,'',result.compose_url);
-      if(result.editor_url){editor.hidden=false;frame.src=result.editor_url;}
+      if(result.editor_url&&intent!=='save_field'){editor.hidden=false;frame.src=result.editor_url;}
       message.textContent='Draft saved.';
-    }catch(error){message.textContent=error.message;}finally{busy=false;form.querySelectorAll('button,input[type=file]').forEach(el=>el.disabled=false);}
+      return true;
+    }catch(error){message.textContent=error.message;return false;}finally{busy=false;form.inert=false;toggleAutoFill();}
   };
+  function enableField(row){
+    const input=row.querySelector('input,textarea'),button=row.querySelector('[data-field-toggle]');
+    const caption=row.querySelector('label');
+    function editing(open){
+      input.readOnly=!open;
+      input.tabIndex=open?0:-1;
+      row.classList.toggle('editing',open);
+      button.title=(open?'Save ':'Edit ')+caption.textContent;
+      button.setAttribute('aria-label',button.title);
+      button.querySelector('[data-check]').hidden=!open;
+      button.querySelector('[data-pencil]').hidden=open;
+    }
+    editing(false);button.hidden=false;
+    input.addEventListener('click',()=>editing(true));
+    button.addEventListener('click',async()=>{
+      if(input.readOnly){editing(true);input.focus();return;}
+      if(!input.reportValidity())return;
+      if(await saveInline('save_field')){editing(false);button.focus();}
+      else input.focus();
+    });
+    return editing;
+  }
+  form.querySelectorAll('[data-plant-field]').forEach(enableField);
   form.querySelector('[name=media]').addEventListener('change',()=>saveInline('images'));
   form.addEventListener('submit',async event=>{
-    if(submitting)return;
+    if(submitting){
+      if(event.submitter===autoFill)autoFill.textContent='Copying project files…';
+      return;
+    }
     event.preventDefault();if(busy)return;
     const intent=event.submitter?.value||'save';
     if(intent==='images'||intent.startsWith('image:')){await saveInline(intent);return;}
+    if(form.elements.seed_kind.value==='project'&&!repoInput.value.trim()){
+      repoInput.click();repoInput.focus();
+      message.textContent='Enter the GitHub repository for this project.';
+      return;
+    }
     busy=true;
     try{if(await saveCrops()){submitting=true;const button=event.submitter;setTimeout(()=>form.requestSubmit(button||undefined),0);}}
     finally{busy=false;}
@@ -107,13 +160,32 @@
     }
   });
   const links=document.getElementById('post-links');
-  const relabel=()=>links.querySelectorAll('.link-input-row label').forEach((label,index)=>label.firstChild.textContent=`Link ${index+1}`);
+  const relabel=()=>[...links.children].forEach((row,index)=>{
+    const label=row.querySelector('label'),input=row.querySelector('input'),toggle=row.querySelector('[data-field-toggle]');
+    input.id='seed-link-'+(index+1);label.htmlFor=input.id;label.textContent='Link '+(index+1);
+    toggle.setAttribute('aria-controls',input.id);
+    toggle.title=(input.readOnly?'Edit ':'Save ')+label.textContent;toggle.setAttribute('aria-label',toggle.title);
+  });
   document.getElementById('add-link').addEventListener('click',()=>{
     if(links.children.length>=12){message.textContent='Use up to 12 links including the repository.';return;}
-    const row=document.createElement('div');row.className='link-input-row';
-    const label=document.createElement('label');label.append(document.createTextNode('Link'));
-    const input=document.createElement('input');input.type='url';input.name='links';input.placeholder='https://';label.append(input);
-    const remove=document.createElement('button');remove.type='button';remove.className='button secondary';remove.dataset.removeLink='';remove.textContent='Remove';row.append(label,remove);links.append(row);relabel();input.focus();
+    const row=document.getElementById('new-seed-link').content.firstElementChild.cloneNode(true);
+    links.append(row);relabel();
+    const edit=enableField(row.querySelector('[data-plant-field]'));
+    edit(true);row.querySelector('input').focus();
   });
   links.addEventListener('click',event=>{if(event.target.closest('[data-remove-link]')){event.target.closest('.link-input-row').remove();relabel();}});
 })();
+
+const sourceMode = document.getElementById('content-mode');
+if (sourceMode) {
+  const showSource = () => document.querySelectorAll('[data-source-mode]').forEach(label => {
+    label.hidden = label.dataset.sourceMode !== sourceMode.value;
+  });
+  sourceMode.addEventListener('change', showSource);
+  showSource();
+}
+
+document.getElementById('seed-markdown')?.addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (file) document.querySelector('[name=full_post]').value = await file.text();
+});

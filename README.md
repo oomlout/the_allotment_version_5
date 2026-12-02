@@ -2,6 +2,14 @@
 
 The Allotment is a local post studio with a static website builder and roboclick workflows for preparing posts on other platforms. Write a post once, keep the original and its media in a folder you control, then **sow** versions of it wherever your audience prefers to follow.
 
+[How The Allotment works](docs/HOW_IT_WORKS.md) · [Publish a post step by step](docs/POSTING.md)
+
+Browse [oomlout’s published posts](https://oomlout.com/the_allotment/), [find a platform to follow](https://oomlout.com/the_allotment/follow/index.html), or [subscribe via RSS](https://oomlout.com/the_allotment/feed.xml).
+
+A **seed** holds the source for a piece of work. Use **Plant seed** to add a title, short update, prompt notes or finished Markdown, images and project files. Use **Water seed** to generate platform drafts. Medium and Patreon have article editors; MakerWorld has a model listing with a cover, model files, print details and licensing. Open a platform card to edit its version before sowing. [Seed formats and platform fields](allotment/guides/SEED_FORMATS.md)
+
+For an OOBB design, enter the GitHub URL and click **Auto-fill files**. Studio looks for a checkout in `C:\gh` and otherwise clones the repository into the seed’s Git-ignored `.project-checkouts/` folder. It copies the indexed print files into the seed’s `resources/` directory. File-upload descriptions link back to the repository and list the parts included in each selected 3MF.
+
 The idea is simple: your work should have a home of its own. Someone can read it on your website, someone else can follow on Bluesky, and another person can keep up through a channel or community they already use. You keep the source, choose the destinations and make the final decision to publish.
 
 > **AI-generated code — a starting point for your own AI.**
@@ -32,7 +40,7 @@ From a local checkout, run:
 .\start_studio.bat
 ```
 
-Open **[localhost:8879](http://127.0.0.1:8879)**. Choose a garden card when prompted. Studio works with one garden per launch and remembers the selection. Settings stores the port, Chrome and OCR options.
+On the Studio computer, open [localhost:8879](http://localhost:8879/). On the oomlout network, open [allotment.bv:8879](http://allotment.bv:8879/). Studio listens on all IPv4 interfaces, so another device can connect using `http://<computer-ip>:8879` if the network and firewall allow it. Anyone who can reach Studio can access and change its data, so use it only on a trusted network. Choose a garden card when prompted. Studio works with one garden per launch and remembers the selection. Settings stores the port, Chrome and OCR options.
 
 Setup creates two independent data repositories:
 
@@ -54,9 +62,9 @@ To select another garden or bind one explicitly:
 
 ## Create a post
 
-Open **New post**, write the text and add images or video. Attach a GitHub repository or additional links; saving fetches their titles and descriptions for richer link cards. Add tags to describe and group your posts. Tag names use `lower_case_with_underscores`; the Tags page supports browsing, renaming, grouping and merging.
+Open **Plant seed**, write the text and add images or video. Attach a GitHub repository or additional links; saving fetches their titles and descriptions for richer link cards. Add tags to describe and group your posts. Tag names use `lower_case_with_underscores`; the Tags page supports browsing, renaming, grouping and merging.
 
-**Save draft** keeps the post private. **Save & view post** opens its unique Studio page, where local publication, translation, sowing and inspection are kept together.
+A field’s ✓ saves the draft locally. **Plant seed** opens its Studio page with local publication, platform drafts, sowing and inspection.
 
 <details>
 <summary>Screenshot: creating a post</summary>
@@ -73,7 +81,7 @@ Default framing is configurable per platform, with overrides for individual post
 
 ## Adapt the text, then sow
 
-A short update does not have to read the same everywhere. On the post page, **Translate → Generate versions** can use roboclick to open ChatGPT, supply the post, images and complete platform instructions, capture tagged JSON and load the result into **Platform text**. You can also import the JSON yourself or edit each platform's text directly. Review it and click **Save platform text**. The original stays available, and source changes require another review.
+A short update does not have to read the same everywhere. On the post page, **Water seed → Generate versions** can use roboclick to open ChatGPT, supply the post, images and complete platform instructions, capture tagged JSON and load the result into **Platform drafts**. You can also import the JSON yourself or edit each platform's text directly. Review it and click **Save platform text**. The original stays available, and source changes require another review.
 
 This translation step is optional and **uses the external ChatGPT service**. Local storage and static publishing do not make external translation or social platforms offline. The browser automation itself follows deterministic actions rather than asking an AI to decide every click.
 
@@ -83,7 +91,7 @@ To prepare social drafts:
 
 1. Open **Sowing** and configure each destination, account identity and default crop. Sign in through normal Chrome.
 2. Expand a card's **Test** section. Prepare the fixed text/image sample, review the unsent draft and explicitly mark a successful test as passed. Changed instructions invalidate that platform's test approval.
-3. Publish your post locally, then open its **Sow** panel. Select individual destinations, **Select all active**, or **Select all unpublished**. Git sync is omitted from the select-all controls.
+3. Publish your post locally, then open its **Sow seed** panel. Select individual destinations, **Active**, or **Unpublished**. Git sync is omitted from the select-all controls.
 4. Click **Launch**. The visible countdowns give you time to choose the Chrome window and hand over control. Each platform gets a fresh tab; prepared drafts are left for your review.
 5. Review and click the platform's final submission button yourself. Back in Studio, use **✓** to mark it posted or **✕** to reset it for another attempt. These decisions survive page reloads and app restarts; clicking a selected check again clears the confirmation.
 
@@ -95,6 +103,8 @@ Recipes cover a growing range of platforms, but availability depends on their cu
 
 ## Build and upload your static website
 
+On Windows, double-click [make_all.bat](make_all.bat) to build the published seeds from `the_allotment/oomlout_main`. Explorer opens `website_static/` with the complete site in `dist/`, the upload archive `the_allotment.zip`, and `uplaod_zip_to_hosting_and_unzip.txt` beside it.
+
 The **Website** tab creates a single feed, a full page for every published post, tag pages and a **Follow** page. Choose cards or a timeline, colours, spacing and width. Add Custom CSS to restyle it without editing the page templates.
 
 ![Website settings, a live preview and the Download website button](docs/images/website-export.png)
@@ -102,8 +112,8 @@ The **Website** tab creates a single feed, a full page for every published post,
 1. Open **Website** in Studio.
 2. Choose your appearance and click **Save & build website**.
 3. Click **Download website** to get **`the_allotment.zip`**.
-4. Extract the ZIP's contents into **`/allotment/`** on your web host.
-5. Visit `https://your-domain.example/allotment/`.
+4. Extract the ZIP's contents into the folder set in **Website → Public site URL for RSS and QR codes**. For oomlout, use `/the_allotment/`.
+5. Visit the published site. The **RSS feed** link opens `feed.xml` for subscription in a feed reader.
 
 You can also build from the checkout with the environment created by setup:
 

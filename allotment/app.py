@@ -15,7 +15,7 @@ from flask import Flask, abort, flash, jsonify, redirect, render_template, reque
 import yaml
 
 from .storage import BUILTINS, IMAGES, Store, git, inside, new_post_id, read_yaml, slug, valid_remote, write_yaml
-from .website import build_site, package_site
+from .website import build_site, package_site, publication_url
 from .worker import resolve_action
 from .approval import run_folder
 from .preparation_approval import approval_status, approve_run
@@ -172,7 +172,7 @@ def create_app(root=None, testing=False, garden=None):
         from .tags import catalogue
         query=request.args.get('q','').strip();selected_tag=request.args.get('tag','')
         if selected_tag:posts=[p for p in posts if selected_tag in p.get('tags',[])]
-        if query:posts=[p for p in posts if query.casefold() in p.get('text','').casefold()]
+        if query:posts=[p for p in posts if query.casefold() in ' '.join([p.get('title',''),p.get('text','')]).casefold()]
         return render_template("garden.html", **context(namespace, user, "garden"), posts=posts, tab=tab,
                                post_count=len(store.posts(namespace, user)), draft_count=len(store.drafts(namespace, user)),
                                catalogue=catalogue(store,namespace,user)['tags'],query=query,selected_tag=selected_tag)
@@ -202,6 +202,9 @@ def create_app(root=None, testing=False, garden=None):
         from .tags import catalogue
         view_context={**context(namespace,user,'compose'),'post':post,'is_new':not post_id,
               'catalogue':catalogue(store,namespace,user)['tags']}
+        from .seeds import MODEL_FIELDS,FILE_TYPES
+        categories=read_yaml(Path(__file__).parent/'presets'/'makerworld_categories.yaml')['categories']
+        view_context.update(model_fields=MODEL_FIELDS,makerworld_categories=categories,resource_types=','.join(sorted(set.union(*FILE_TYPES.values()))))
         if not publishing:return view_context
         states = store.destination_states(namespace, user, post_id) if post_id else {}
         accounts = store.settings(namespace, user).get("destinations", {})
@@ -219,7 +222,7 @@ def create_app(root=None, testing=False, garden=None):
                                  "reason": reason, "selected": False, 'configured':bool(configured), 'view':destination_view(name,state),
                                  **sow_testing(namespace,user,name,data,accounts),
                                  'target':accounts.get(name,{}).get('target_url') or accounts.get(name,{}).get('profile_url') or data.get('base_url','')})
-        return {**view_context,'destinations':destinations}
+        return {**view_context,'destinations':destinations,'destination_states':states}
 
     @app.get("/g/<namespace>/<user>/compose/")
     @app.get("/g/<namespace>/<user>/compose/<post_id>/")
@@ -236,8 +239,19 @@ def create_app(root=None, testing=False, garden=None):
         github_repo,links=prepare_links(request.form.get('github_repo',existing.get('github_repo','')),
             request.form.getlist('links') if 'links_present' in request.form else [v['url'] for v in existing.get('links',[]) if v.get('kind')!='github'],
             existing.get('links',[]),fetch=not inline)
+        was_project=existing.get('project_source',{})
+        seed_kind=request.form.get('seed_kind',existing.get('seed_kind','project' if was_project else 'update'))
+        if seed_kind not in {'project','update'}:raise ValueError("Choose a seed type.")
+        if intent=='harvest_project':seed_kind='project'
+        project_requested=seed_kind=='project'
+        if project_requested and not github_repo and not (inline and not was_project):
+            raise ValueError("Enter the GitHub repository for this project.")
+        stls_changed=bool(was_project.get('summary')) and 'seed_kind' in request.form and bool(was_project.get('include_stls'))!=(request.form.get('include_stls')=='yes')
+        refresh=bool(project_requested and github_repo and (intent=='harvest_project' or was_project.get('repository')!=github_repo or stls_changed))
         edit_file=None
         with store.garden_lock(namespace, user):
+            if post_id and request.form.get('existing_seed')=='1':
+                store.draft(namespace,user,post_id)
             if intent.startswith('image:'):
                 from .images import checked_attachment
                 if not post_id:raise ValueError('Save the image before editing it.')
@@ -246,14 +260,35 @@ def create_app(root=None, testing=False, garden=None):
                 edit_file=checked_attachment(store.draft(namespace,user,post_id),index)['file']
                 if edit_file not in request.form.getlist('keep_media'):
                     raise ValueError('Keep this image selected to edit it.')
+            from .seeds import seed_fields
             post = store.save_draft(namespace, user, request.form.get("text", ""),
                                     request.files.getlist("media"), post_id, keep=request.form.getlist("keep_media"),
-                                    tags=request.form.getlist('tags'),github_repo=github_repo,links=links)
+                                    tags=request.form.getlist('tags'),github_repo=github_repo,links=links,
+                                    seed={**seed_fields(request.form),'seed_kind':seed_kind}, resource_uploads=request.files.getlist('resources'),
+                                    harvest_stls=request.form.get('include_stls')=='yes' if refresh else None,
+                                    resource_roles={k.removeprefix('role_'):v for k,v in request.form.items() if k.startswith('role_')},
+                                    keep_resources=request.form.getlist('keep_resources') if 'resources_present' in request.form else None)
         if inline:
             index=next((i for i,a in enumerate(post['attachments']) if a['type']=='image' and (edit_file is None or a['file']==edit_file)),None)
+            filled = {}
+            if refresh:
+                from .seeds import MODEL_FIELDS
+                filled = {key: post.get(key, '') for key in ('title','prompt_notes')}
+                filled.update({'model_'+key:post.get('model',{}).get(key,'') for key in MODEL_FIELDS})
             return jsonify(post_id=post['id'],compose_url=url_for('compose',namespace=namespace,user=user,post_id=post['id']),
+                filled_fields=filled,
+                project_html=render_template('project_source_status.html',project=post.get('project_source',{})),
+                resources_html=render_template('seed_resources.html',post=post),
                 media_html=render_template('post_media.html',namespace=namespace,user=user,post=post),
                 editor_url=url_for('creation.image_editor',namespace=namespace,user=user,post_id=post['id'],index=index,embedded=1) if index is not None else None)
+        if intent=='harvest_project':
+            count=sum(bool(r.get('repo_path')) for r in post.get('resources',[]))
+            has_details = bool(post.get('project_source',{}).get('field_defaults'))
+            message = f'Auto-fill complete · {count} project files.'
+            if has_details:
+                message += ' MakerWorld details loaded.'
+            flash(message,'success')
+            return redirect(url_for('compose',namespace=namespace,user=user,post_id=post['id'],_anchor='long-form-source' if has_details else 'seed-resources'))
         if intent in {'publish','publishing'}:
             return redirect(url_for('post_page',namespace=namespace,user=user,post_id=post['id']))
         if intent=='images' or intent.startswith('image:'):
@@ -273,21 +308,91 @@ def create_app(root=None, testing=False, garden=None):
         from .harvest import overview
         from .translations import overview as translation_overview,catalog as translation_catalog
         from .platform_text import view as platform_text_view
+        from . import editions
+        seed_tags=[t['name'] for t in data['catalogue'] if t['id'] in data['post'].get('tags',[])]
+        data.update(edition_fields=editions.DETAIL_FIELDS,edition_types=editions.EDITIONS, editions=editions.for_editing(editions.read(store,namespace,user,post_id),data['post']),
+                    edition_defaults={k:editions.defaults(k,data['post'],seed_tags) for k in editions.EDITIONS})
+        data['edition_html']={k:editions.markdown.render(v['post_long']) for k,v in data['editions'].items()}
+        from .sow_review import destination_view
+        states = data['destination_states']
+        catalog = translation_catalog(store)
+        platform_text = platform_text_view(store,namespace,user,post_id)
+        for key,(label,_,target) in editions.EDITIONS.items():
+            action = 'edition-'+key
+            state = states.get(action,{})
+            ready = data['editions'].get(key,{}).get('source_revision') == platform_text['revision']
+            if key not in catalog:
+                continue
+            data['destinations'].append(dict(id=action,platform=key,name=f"{catalog[key]['name']} · {label}",
+                manual=True,configured=ready,needs_test=False,state=state,view=destination_view(action,state),target=target))
         return render_template('post.html',**data,jobs=jobs,plugins=store.plugins(),framing=defaults(store,namespace,user),framing_choices=CHOICES,
-            translation=translation_overview(store,namespace,user,post_id),translation_destinations=translation_catalog(store),
-            platform_text=platform_text_view(store,namespace,user,post_id),
+            translation=translation_overview(store,namespace,user,post_id),translation_destinations=catalog,
+            platform_text=platform_text,
             harvest=overview(store,namespace,user,post_id),
             published=store.published(namespace,user,post_id),current_run=next((r for r in runs if r['status'] in {'queued','countdown','paused','running'}),runs[0] if runs else None))
 
+    @app.post('/g/<namespace>/<user>/p/<post_id>/edit-field')
+    def edit_seed_field(namespace,user,post_id):
+        from .lifecycle import revision
+        from .seeds import MODEL_FIELDS
+        field = request.form.get('field')
+        if field not in {'text','title','prompt_notes','full_post','model'}:
+            abort(400)
+        with store.garden_lock(namespace,user):
+            post = store.draft(namespace,user,post_id)
+            if request.form.get('revision') != revision(post):
+                raise ValueError('The seed changed. Reload it before editing.')
+            value = request.form.get('value','').strip()
+            edits = {field:value}
+            if field == 'model':
+                edits = {'model':{k:request.form['model_'+k].strip() for k in MODEL_FIELDS if request.form.get('model_'+k,'').strip()}}
+            store.save_draft(namespace,user,value if field=='text' else post['text'],post_id=post_id,
+                             seed={} if field=='text' else edits)
+        return redirect(url_for('post_page',namespace=namespace,user=user,post_id=post_id,_anchor='seed-'+field))
+
+    @app.post('/g/<namespace>/<user>/p/<post_id>/delete-draft')
+    def delete_draft(namespace,user,post_id):
+        from uuid import uuid4
+        from .job_runs import ACTIVE
+        with run_start_guard, store.garden_lock(namespace,user):
+            parent = inside(store.local,Path('drafts')/slug(namespace)/slug(user))
+            folder = parent / slug(post_id)
+            if folder.resolve() != folder:
+                raise ValueError('Cannot delete a linked draft folder.')
+            draft = read_yaml(folder/'post.yaml')
+            if not draft or draft.get('id') != post_id or draft.get('status') != 'draft':
+                raise ValueError('This draft is no longer available.')
+            if request.form.get('updated_at') != draft['updated_at']:
+                raise ValueError('The draft changed. Reload it before deleting.')
+            if any(r['status'] in ACTIVE for r in runs_for(store,namespace,user,post_id)):
+                raise ValueError('Finish or stop the active run before deleting this draft.')
+            trash = inside(store.local,Path('deleted-drafts')/slug(namespace)/slug(user))
+            trash.mkdir(parents=True,exist_ok=True)
+            folder.rename(inside(trash,post_id+'-'+uuid4().hex))
+            published = store.published(namespace,user,post_id)
+        flash('Draft deleted.','success')
+        if published and request.form.get('origin')=='seed':
+            return redirect(url_for('post_page',namespace=namespace,user=user,post_id=post_id))
+        return redirect(url_for('garden',namespace=namespace,user=user,tab='drafts',
+                                q=request.form.get('q') or None,tag=request.form.get('tag') or None))
+
     @app.post('/g/<namespace>/<user>/p/<post_id>/launch')
     def launch_post(namespace,user,post_id):
+        from . import editions
+        from .lifecycle import revision
+        manual = request.form.getlist('editions')
         with run_start_guard:
             if batches.active() or any(run['active'] for run in test_runs(store,namespace,user)):
                 raise ValueError('A platform test is active. Stop it or wait for it to finish.')
+            if manual:
+                saved = editions.read(store,namespace,user,post_id)
+                current = revision(store.draft(namespace,user,post_id))
+                if any(key not in editions.EDITIONS or saved.get(key,{}).get('source_revision')!=current for key in manual):
+                    raise ValueError('Save the selected long-form drafts for this seed before launching.')
             custom=save_overrides(namespace,user,post_id)
             run_id=job_manager.launch_post(namespace,user,post_id,request.form.getlist('actions'),custom)
         if request.accept_mimetypes.best=='application/json':return jsonify(id=run_id)
-        return redirect(url_for('post_page',namespace=namespace,user=user,post_id=post_id))
+        return redirect(url_for('post_page',namespace=namespace,user=user,post_id=post_id,edition=manual or None))
 
     @app.get('/g/<namespace>/<user>/p/<post_id>/sow/status')
     def sow_status(namespace,user,post_id):
@@ -308,6 +413,12 @@ def create_app(root=None, testing=False, garden=None):
             view['blocked']=blocks_retry(action,state,SOW_BUILTINS)
             view.update(sow_testing(namespace,user,action,plugins.get(action,{}),accounts))
             view['review_url']=url_for('sow_review',namespace=namespace,user=user,post_id=post_id,job_id=view['job_id'] or 'manual',action=action)
+            values.append(view)
+        from .editions import EDITIONS
+        for key in EDITIONS:
+            action='edition-'+key
+            view=destination_view(action,states.get(action,{}))
+            view.update(needs_test=False, review_url=url_for('sow_review',namespace=namespace,user=user,post_id=post_id,job_id='manual',action=action))
             values.append(view)
         if run:
             run={k:run.get(k) for k in ('id','kind','mode','status','phase','platform','operation','step','total_steps','remaining','countdown_until','error','destinations','step_index','item_index','item_total','item_label','detail','wait_until','wait_seconds','wait_reason','wait_kind','poll_until','poll_timeout','poll_attempt','poll_reason')}
@@ -357,13 +468,53 @@ def create_app(root=None, testing=False, garden=None):
                 request.form.get('url','').strip(),request.form.get('test')=='1')
         return redirect(url_for('post_page',namespace=namespace,user=user,post_id=post_id))
 
+    @app.get('/g/<namespace>/<user>/p/<post_id>/files/<path:filename>')
+    def seed_resource(namespace,user,post_id,filename):
+        from .translations import current_post
+        from .seeds import resource_path
+        post,folder=current_post(store,namespace,user,post_id)
+        resource=next((item for item in post.get('resources',[]) if item['file']==filename),None)
+        if not resource:abort(404)
+        return send_file(resource_path(folder,filename),as_attachment=True,download_name=resource['name'])
+
+    @app.route('/g/<namespace>/<user>/p/<post_id>/edition/<key>/',methods=['GET','POST'])
+    def seed_edition(namespace,user,post_id,key):
+        from . import editions
+        from .translations import current_post
+        from .lifecycle import revision
+        if key not in editions.EDITIONS:abort(404)
+        with store.garden_lock(namespace,user):
+            post,folder=current_post(store,namespace,user,post_id)
+            rev=revision(post)
+            if request.method=='POST':
+                if request.form.get('revision')!=rev:raise ValueError('The seed changed. Reload before saving.')
+                form=request.form
+                entry=editions.validate(key,{'title':form.get('title'),'post_long':form.get('post_long'),
+                    'tags':[t.strip() for t in form.get('tags','').split(',') if t.strip()],
+                    'images':form.getlist('images'),'extra_files':form.getlist('extra_files'),'cover':form.get('cover',''),
+                    'details':{field:form.get('detail_'+field,'') for field in editions.DETAIL_FIELDS[key]}},post)
+                editions.update(store,namespace,user,post_id,{key:entry},rev)
+                flash(editions.EDITIONS[key][0]+' saved.','success')
+                return redirect(url_for('post_page',namespace=namespace,user=user,post_id=post_id,_anchor='platform-text-panel'))
+            entry=editions.read(store,namespace,user,post_id).get(key)
+            if not entry:abort(404)
+            if entry.get('source_revision')!=rev:raise ValueError('Review and save this edition against the current seed.')
+            entry=editions.validate(key,entry,post)
+            if request.args.get('format')=='md':
+                document=('# '+entry['title']+'\n\n'+entry['post_long']+'\n').encode()
+                return send_file(BytesIO(document),download_name=key+'-'+post_id+'.md',as_attachment=True,mimetype='text/markdown')
+            if request.args.get('format')=='html':
+                return jsonify(html=editions.markdown.render(entry['post_long']),plain=entry['post_long'])
+            return send_file(editions.packet(key,entry,post,folder),as_attachment=True,
+                             download_name=post_id+'-'+key+'.zip',mimetype='application/zip')
+
     @app.post('/g/<namespace>/<user>/p/<post_id>/translate')
     def translate_post(namespace,user,post_id):
         from .translations import start
         with run_start_guard:
             if batches.active():raise ValueError('A test sequence is active. Wait or stop it first.')
             ensure_desktop_free()
-            run_id=start(store,namespace,user,post_id,request.form.getlist('destinations'),request.form.get('context',''))
+            run_id=start(store,namespace,user,post_id,request.form.getlist('destinations'),request.form.get('context',''),request.form.get('format_mode','short'))
         if request.accept_mimetypes.best=='application/json':return jsonify(id=run_id)
         return redirect(url_for('post_page',namespace=namespace,user=user,post_id=post_id,_anchor='translation-panel'))
 
@@ -382,7 +533,7 @@ def create_app(root=None, testing=False, garden=None):
     @app.get('/g/<namespace>/<user>/translation-guide/')
     def translation_guide(namespace,user):
         from .translation_guide import manual_guide
-        return manual_guide(store,namespace,user,request.args.get('post_id'))
+        return manual_guide(store,namespace,user,request.args.get('post_id'),request.args.get('format_mode','short'),request.args.getlist('destinations') if 'selection' in request.args else None)
 
     @app.get('/g/<namespace>/<user>/translation-guide.md')
     def translation_instructions(namespace,user):
@@ -622,8 +773,14 @@ def create_app(root=None, testing=False, garden=None):
                 layout, density = request.form.get("layout"), request.form.get("density")
                 if not 480 <= width <= 1400 or layout not in {"timeline", "cards"} or density not in {"comfortable", "compact"}:
                     raise ValueError("Choose a valid layout, density and width (480–1400).")
+                profile['site_url'] = publication_url(request.form.get('site_url', profile.get('site_url')))
+                poster_colours = {field: request.form.get(field, profile['theme'].get(field, default))
+                                  for field, default in [('poster_ink', '#000000'), ('poster_highlight', '#FEC601')]}
+                if not all(re.fullmatch(r"#[0-9a-fA-F]{6}", colour) for colour in poster_colours.values()):
+                    raise ValueError("Poster colours must use six-digit hex values.")
                 profile["theme"] = {"accent": accent, "background": background, "width": width,
-                                    "layout": layout, "density": density, "custom_css": request.form.get("custom_css", "")}
+                                    "layout": layout, "density": density, "custom_css": request.form.get("custom_css", ""),
+                                    **poster_colours}
                 write_yaml(store.repo(namespace, user) / "profile.yaml", profile)
                 build_site(store, namespace, user)
             flash("Website built.", "success")
@@ -637,7 +794,7 @@ def create_app(root=None, testing=False, garden=None):
         if not (folder / "index.html").exists():
             raise ValueError("Build the website before downloading it.")
         with store.garden_lock(namespace, user):
-            archive = package_site(store, folder)
+            archive = package_site(store, folder, publication_url(store.profile(namespace, user).get('site_url')))
             memory = BytesIO(archive.read_bytes())
         return send_file(memory, as_attachment=True, download_name="the_allotment.zip", mimetype="application/zip")
 
@@ -692,13 +849,15 @@ def create_app(root=None, testing=False, garden=None):
 
     @app.get("/media/<namespace>/<user>/<path:filename>")
     def garden_media(namespace, user, filename):
+        from .project_files import CHECKOUT_DIR
         path = inside(store.repo(namespace, user), filename)
-        if not path.is_file() or path.suffix.lower() not in IMAGES | {".mp4", ".webm", ".mov"}:
+        if CHECKOUT_DIR in path.as_posix().casefold().split('/') or not path.is_file() or path.suffix.lower() not in IMAGES | {".mp4", ".webm", ".mov"}:
             abort(404)
         return send_file(path, conditional=True)
 
     @app.get("/draft-media/<namespace>/<user>/<post_id>/<path:filename>")
     def draft_media(namespace, user, post_id, filename):
+        from .project_files import CHECKOUT_DIR
         path = inside(store.draft_dir(namespace, user, post_id), filename)
         if path.suffix.lower() not in IMAGES | {".mp4", ".webm", ".mov"}:
             abort(404)
@@ -706,7 +865,7 @@ def create_app(root=None, testing=False, garden=None):
             post = store.published(namespace, user, post_id)
             if post:
                 path = inside(store.repo(namespace, user), f"{post['path']}/{filename}")
-        if not path.is_file():abort(404)
+        if CHECKOUT_DIR in path.as_posix().casefold().split('/') or not path.is_file():abort(404)
         return send_file(path, conditional=True)
 
     @app.get("/allotment_static/<namespace>/<user>/", defaults={"filename": "index.html"})

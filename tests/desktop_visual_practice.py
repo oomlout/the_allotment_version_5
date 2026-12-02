@@ -88,7 +88,8 @@ def main():
                                   {'expected_account':'right','profile_url':'https://example.com/channel/right'},
                                   post,folder,on_step=on_step)
             assert result['prepared'] and result['sent'] is False and not sends
-            assert sizes and sizes[-1]==sizes[0], f'Page zoom was not restored: {sizes}'
+            # The scrollbar and window snap can change the viewport width at the same zoom.
+            assert sizes and sizes[-1]['ratio']==sizes[0]['ratio'], f'Page zoom was not restored: {sizes}'
             if picker: assert max(s['ratio'] for s in sizes)>=2*sizes[0]['ratio']
             results['picker' if picker else 'paste']={'result':result,'send_attempts':len(sends),'zoom_sizes':list(sizes)}
             write_yaml(folder/'results.yaml',results)

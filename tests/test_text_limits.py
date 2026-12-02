@@ -16,7 +16,9 @@ def test_all_translation_destinations_fit_and_revalidate(store,monkeypatch):
     source='Original 🌱 '*1200
     run['source']['text']=pack['source']['text']=source
     for key,value in pack['posts'].items():
-        value['message']=source if key=='twitter' else key+' '+('body 🌱 '*2200)
+        unit = 'body 🌱 '
+        repeats = choices[key]['max_chars'] // len(unit) + 1
+        value['message']=source if key=='twitter' else key+' '+unit*repeats
     result=validate(pack,run)
     for key,value in result['posts'].items():
         assert len(preparation_text(key,value))==choices[key]['max_chars']
@@ -65,3 +67,28 @@ def test_sow_bounds_every_payload_before_approval_and_keeps_source(store,monkeyp
 def test_short_and_exact_text_are_unchanged():
     for n in (299,300):
         assert platform_fields('bluesky',None,'🌱'*n,300)=={'title':None,'message':'🌱'*n}
+
+
+def test_reddit_fits_only_the_headline_and_preserves_the_body():
+    from allotment.reddit_fields import headline
+    body = 'First line\n\nSecond paragraph with a URL https://example.com/'
+    assert headline({'text': body}) == 'First line'
+    fields = platform_fields('reddit', 'A\n' + '🌱' * 150, body, 40000)
+    assert fields == {'title': 'A ' + '🌱' * 149, 'message': body}
+    assert headline({'text': body, 'translation': fields}) == fields['title']
+    with pytest.raises(ValueError, match='Add text for Reddit'):
+        headline({'text': ''})
+
+
+def test_reddit_headline_copy_failure_restores_the_full_payload(monkeypatch):
+    from types import SimpleNamespace
+    from allotment import reddit_fields
+    post = {'text': 'Headline\nMore detail'}
+    session = SimpleNamespace(recipe={'id':'reddit'}, post=post, account_checked=True, target_checked=True)
+    def fail_copy(session, select_all):
+        assert session.post['text'] == 'Headline'
+        raise ValueError('copy failed')
+    monkeypatch.setattr(reddit_fields, '_verify', fail_copy)
+    with pytest.raises(ValueError, match='copy failed'):
+        reddit_fields.verify_text(session, field='headline')
+    assert session.post is post

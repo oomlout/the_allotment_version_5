@@ -24,6 +24,7 @@ EXPECTED = {
     "facebook": "https://www.facebook.com/oomlout",
     "facebook_business": "https://www.facebook.com/profile.php?id=61553257906517",
     "makerworld": "https://makerworld.com/en/@oomlout",
+    "reddit": "https://www.reddit.com/r/oomlout/",
     "printables": "https://www.printables.com/@oomlout_642239/activity",
     "pixelfed": "https://pixelfed.social/i/web/profile/784759347584444407",
     "flickr": "https://www.flickr.com/photos/93152031@N07/",
@@ -63,8 +64,51 @@ def test_preset_reapplication_keeps_manual_identity_selectors_and_unrelated_dest
     assert accounts["bluesky"]["expected_account"] == "My observed name"
     assert accounts["bluesky"]["identity_locator"] == "#my-account"
     assert accounts["discord"]["target_name"] == "Private group"
-    assert len(store.profile(NS, USER)["social"]) == 15
+    assert len(store.profile(NS, USER)["social"]) == len(EXPECTED)
     assert list((store.local / "backups").glob("*.yaml"))
+
+
+@pytest.mark.parametrize('url', [
+    'https://www.reddit.com/submit/',
+    'https://www.reddit.com/user/oomlout/submit/',
+    'https://www.reddit.com/r/oomlout/submit/?url=https://example.com',
+    'https://www.reddit.com.evil.example/r/oomlout/submit/',
+])
+def test_reddit_requires_a_community_composer_on_the_configured_host(store, url):
+    from allotment.preparation import variables_for
+    apply_preset(store)
+    recipe = store.plugins()['reddit']
+    account = store.settings(NS, USER)['destinations']['reddit']
+    assert variables_for(recipe, account, mode='inspect')['target_name'] == 'r/oomlout'
+    with pytest.raises(ValueError):
+        variables_for(recipe, {**account, 'target_url': url}, mode='inspect')
+
+
+@pytest.mark.parametrize(('community', 'draft_owner', 'valid'), [
+    ('r/oomlout', 'u/oomloutoomlout', True),
+    ('r/other', 'u/oomloutoomlout', False),
+    ('r/oomlout', 'u/other', False),
+    ('r/oomlout', 'u/oomloutoomlout_extra', False),
+])
+def test_reddit_checks_both_the_selected_community_and_composer_owner(store, community, draft_owner, valid):
+    from bs4 import BeautifulSoup
+    from allotment.browser import expand
+    from allotment.preparation import PreparationSession, variables_for
+    apply_preset(store)
+    recipe = store.plugins()['reddit']
+    session = object.__new__(PreparationSession)
+    session.account = store.settings(NS, USER)['destinations']['reddit']
+    session.variables = variables_for(recipe, session.account)
+    session.recipe = recipe
+    page = BeautifulSoup(f'<community-picker id="post-submit-community-picker"><button>{community}</button>'
+                         f'</community-picker><drafts-modal prefixed-name="{draft_owner}"></drafts-modal>', 'html.parser')
+    step = next(s for s in recipe['steps'] if s['command'] == 'prepare_target')
+    arguments = {k: expand(v, session.variables) for k, v in step.items() if k not in {'command', 'label'}}
+    if valid:
+        session._target(page, **arguments)
+    else:
+        with pytest.raises(ValueError):
+            session._target(page, **arguments)
 
 
 def test_full_addresses_render_and_public_site_uses_distinct_names(store):

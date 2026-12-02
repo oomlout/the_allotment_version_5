@@ -1,0 +1,22 @@
+{% macro picker(categories, field, saved, form='') -%}
+<div data-category-picker>
+  <label data-category-complete>Model category
+    <select name="{{ field }}"{% if form %} form="{{ form }}"{% endif %}>
+      <option value="">Choose category</option>
+      {% set state=namespace(matched=false) %}
+      {% for group, branch in categories.items() %}
+      <optgroup label="{{ group }}">
+        <option value="{{ group }}" {% if saved==group %}selected{% set state.matched=true %}{% endif %}>{{ group }}</option>
+        {% for child in branch.children.values() %}{% set path=group ~ ' / ' ~ child %}
+        <option value="{{ path }}" {% if saved==path %}selected{% set state.matched=true %}{% endif %}>{{ child }}</option>
+        {% endfor %}
+      </optgroup>{% endfor %}
+      {% if saved and not state.matched %}<option value="{{ saved }}" selected>Saved category · {{ saved }}</option>{% endif %}
+    </select>
+  </label>
+  <div class="form-grid" data-category-controls hidden>
+    <label>Model category<select data-category-group></select></label>
+    <label>Subcategory<select data-category-child></select></label>
+  </div>
+</div>
+{%- endmacro %}

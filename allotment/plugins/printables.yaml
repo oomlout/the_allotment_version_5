@@ -20,28 +20,32 @@ steps:
   seconds: 4
 - command: prepare_visual_identity
   region:
-  - 0.213
-  - 0.228
-  - 0.28
-  - 0.248
+  # The owner card shifts down when a site-wide banner is shown.
+  - 0.21
+  - 0.18
+  - 0.32
+  - 0.33
 - command: prepare_visual_focus
   text: What's new?
   region:
-  - 0.36
-  - 0.46
-  - 0.45
-  - 0.5
+  - 0.35
+  - 0.35
+  - 0.60
+  - 0.58
 - command: prepare_text
 - command: prepare_verify_text
 - command: prepare_open
+  # Match the Picture label alone; the icon can move relative to the baseline.
   template: attach.png
+  when: media
   region:
   - 0.33
-  - 0.53
-  - 0.39
+  - 0.49
+  - 0.40
   - 0.8
   file_picker: true
 - command: prepare_upload_image
+  when: media
 - command: prepare_finish
   region:
   - 0.325

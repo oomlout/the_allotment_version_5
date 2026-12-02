@@ -83,7 +83,7 @@ def test_portable_pack_and_tagged_json_load_with_held_platform_preserved(store,m
     raw='<<<ALLOTMENT_TRANSLATION_external>>>\n'+json.dumps(pack)+'\n<<<END_ALLOTMENT_TRANSLATION_external>>>'
     import_pack(store,NS,USER,post['id'],raw)
     entries=view(store,NS,USER,post['id'])['entries']
-    assert entries['patreon']['editorial_status']=='hold_quip_unavailable'
+    assert entries['patreon']['editorial_status']=='hold_preparation_unavailable'
     save(store,NS,USER,post['id'],edit_form(post,entries))
     changed={**post,'text':'New source'}
     with pytest.raises(ValueError,match='out of date'):versions_for(store,NS,USER,changed)

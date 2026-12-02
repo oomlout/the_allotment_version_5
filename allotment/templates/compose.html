@@ -1,20 +1,66 @@
 {% extends 'base.html' %}
+{% from 'makerworld_category.html' import picker %}
+{% macro field(key, name, label, value='', rows=0, type='text', placeholder='') %}
+<div class="plant-field" data-plant-field>
+  <label for="{{ key }}">{{ label }}</label>
+  {% if rows %}<textarea id="{{ key }}" name="{{ name }}" rows="{{ rows }}" placeholder="{{ placeholder or 'Add ' ~ label|lower }}"{% if name=='text' %} data-counter="char-count"{% endif %}>{{ value }}</textarea>
+  {% else %}<input id="{{ key }}" type="{{ type }}" name="{{ name }}" value="{{ value }}" placeholder="{{ placeholder or 'Add ' ~ label|lower }}">{% endif %}
+  <button type="button" class="icon-action" data-field-toggle hidden aria-controls="{{ key }}">
+    <span data-pencil>{{ icon('edit') }}</span><span data-check hidden>{{ icon('check') }}</span>
+  </button>
+</div>
+{% endmacro %}
+{% macro link_row(index, url='') %}
+<div class="link-input-row">{{ field('seed-link-'~index,'links','Link '~index,url,type='url',placeholder='https://') }}
+<button class="icon-action" type="button" data-remove-link title="Remove link" aria-label="Remove link">{{ icon('trash') }}</button></div>
+{% endmacro %}
 {% block content %}
-<div class="page-heading"><h1>{{ 'New post' if is_new else 'Edit post' }}</h1><a class="button secondary" href="{{ url_for('garden',namespace=namespace,user=user,tab='drafts') }}">Drafts</a></div>
-<form method="post" action="{{ url_for('save',namespace=namespace,user=user) }}" enctype="multipart/form-data" class="creation-layout" id="post-form">
+<form method="post" action="{{ url_for('save',namespace=namespace,user=user) }}" enctype="multipart/form-data" class="creation-layout plant-layout" id="post-form">
+<header class="page-heading plant-header"><div><h1>{{ 'Plant seed' if is_new else 'Edit seed' }}</h1><small class="stage-hint">Write the source post and attach files</small></div>
+<div class="plant-actions"><a class="button secondary" href="{{ url_for('garden',namespace=namespace,user=user,tab='drafts') }}">Drafts</a><button class="button primary" name="intent" value="save">{{ icon('check') }} {{ "Plant seed" if is_new else "Save seed" }}</button></div></header>
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="post_id" value="{{ post.id }}">
-<section class="panel composer"><label for="post-text">Post text</label><textarea name="text" id="post-text" class="post-input" placeholder="Post text" data-counter="char-count">{{ post.text }}</textarea>
+<input type="hidden" name="existing_seed" value="{{ '0' if is_new else '1' }}">
+{% set project=post.get('project_source',{}) %}
+{% set kind=post.get('seed_kind','project' if project else 'update') %}
+<fieldset class="seed-kind"><legend>Seed type</legend>
+{% for key, label in [('update','Update'),('project','GitHub project')] %}
+<label><input type="radio" name="seed_kind" value="{{ key }}" {% if kind==key %}checked{% endif %}><span>{{ label }}</span></label>
+{% endfor %}</fieldset>
+<p id="creation-status" role="status"></p>
+<div class="plant-columns"><div class="plant-writing">
+<section class="panel composer"><h2>Post</h2>
+{{ field('seed-title','title','Title',post.get('title','')) }}
+{{ field('post-text','text','Short post',post.text,4,placeholder='Write a short update') }}
 <div class="composer-tools"><label class="upload-button">{{ icon('image') }} Add media<input type="file" name="media" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime" multiple data-files="file-summary"></label><span id="char-count">{{ post.text|length }} characters</span></div><div id="file-summary" class="file-summary" aria-live="polite"></div><div id="upload-previews" class="upload-previews"></div>
 <div id="post-media">{% include "post_media.html" %}</div>
 </section>
 <section id="inline-image-editor" hidden><div class="section-heading"><h2>Image crops</h2><button type="button" id="close-image-editor" class="button secondary">Close editor</button></div><iframe id="image-editor-frame" title="Image crop editor" src="about:blank"></iframe></section>
-<section class="panel post-links"><h2>Links</h2><input type="hidden" name="links_present" value="1"><label for="github-repo">GitHub repository</label><input type="url" name="github_repo" id="github-repo" value="{{ post.get('github_repo','') }}" placeholder="https://github.com/owner/repository">
-<div id="post-links">{% for link in post.get('links',[]) if link.get('kind')!='github' %}<div class="link-input-row"><label>Link {{ loop.index }}<input type="url" name="links" value="{{ link.url }}" placeholder="https://"></label><button type="button" class="button secondary" data-remove-link>Remove</button></div>{% endfor %}</div><button type="button" class="button secondary" id="add-link">Add link</button>{% include 'link_cards.html' %}</section>
+<section class="panel" id="long-form-source"><h2>Long-form source</h2>
+<label for="content-mode">Use for generation</label><select name="content_mode" id="content-mode"><option value="notes">Prompt notes</option><option value="full" {% if post.get('content_mode')=='full' %}selected{% endif %}>Full post (Markdown)</option></select>
+<div data-source-mode="notes">{{ field('seed-notes','prompt_notes','Prompt notes',post.get('prompt_notes',''),5) }}</div>
+<div data-source-mode="full">{{ field('seed-full-post','full_post','Full post (Markdown)',post.get('full_post',''),10) }}
+<label class="upload-button">Load Markdown file<input type="file" id="seed-markdown" accept=".md,.markdown,.txt,text/plain,text/markdown"></label></div>
+{{ picker(makerworld_categories,'model_category',post.get('model',{}).get('category','')) }}</section>
+</div><div class="plant-assets">
+<section class="panel"><h2>Project source</h2>
+{{ field('github-repo','github_repo','GitHub repository',post.get('github_repo',''),type='url',placeholder='https://github.com/owner/repository') }}
+<label><input type="checkbox" name="include_stls" value="yes" {% if project.include_stls %}checked{% endif %}> Include source STLs referenced by the plates</label>
+<button class="button secondary" name="intent" value="harvest_project">Auto-fill files</button>
+<div id="project-status">{% include 'project_source_status.html' %}</div></section>
+<details class="panel"><summary>Model details and resource files</summary>
+{% for key,label in model_fields.items() if key!='category' %}
+{{ field('model-'~key,'model_'~key,label,post.get('model',{}).get(key,''),4 if key in ('print_settings','assembly','attribution') else 0) }}
+{% endfor %}
+<label>Model files, print profiles and supporting documents<input type="file" name="resources" multiple accept="{{ resource_types }}"></label>
+<div id="seed-resources">{% include 'seed_resources.html' %}</div></details>
+<section class="panel post-links"><h2>Links</h2><input type="hidden" name="links_present" value="1">
+<div id="post-links">{% for link in post.get('links',[]) if link.get('kind')!='github' %}{{ link_row(loop.index,link.url) }}{% endfor %}</div>
+<template id="new-seed-link">{{ link_row('new') }}</template><button type="button" class="button secondary" id="add-link">Add link</button>{% include 'link_cards.html' %}</section>
 <section class="panel tag-picker" data-tag-save="{{ url_for('creation.tag_save',namespace=namespace,user=user) }}"><div class="section-heading"><h2>Tags</h2><a href="{{ url_for('creation.tag_browser',namespace=namespace,user=user) }}">Manage tags</a></div>
 <label for="tag-search">Find tags</label><input id="tag-search" type="search" placeholder="Search tags or groups" autocomplete="off">
 <div class="tag-options">{% for t in catalogue %}<label class="tag-choice" data-tag-name="{{ t.name }}" data-tag-group="{{ t.group }}"><input type="checkbox" name="tags" value="{{ t.id }}" {% if t.id in post.get('tags',[]) %}checked{% endif %}><span>{{ t.name }}</span><small>{{ t.group }}</small></label>{% endfor %}</div>
 <details><summary>Add a tag</summary><div class="form-grid"><label>Name<input id="new-tag-name" maxlength="80"></label><label>Group<input id="new-tag-group" value="Topics" maxlength="80" list="tag-groups"></label></div><datalist id="tag-groups">{% for group in catalogue|map(attribute='group')|unique %}<option value="{{ group }}">{% endfor %}</datalist><button type="button" class="button secondary" id="create-tag">Add tag</button><p id="tag-message" role="status"></p></details></section>
 
-<p id="creation-status" role="status"></p><div class="creation-actions"><button class="button primary" name="intent" value="save">Save draft</button><button class="button secondary" name="intent" value="images">Save & edit images</button><button class="button secondary" name="intent" value="publishing">Save & view post</button></div></form>
+</div></div></form>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static',filename='creation.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='makerworld-category.js') }}" defer></script><script src="{{ url_for('static',filename='creation.js') }}" defer></script>{% endblock %}

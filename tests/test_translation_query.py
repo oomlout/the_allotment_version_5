@@ -31,7 +31,7 @@ def query_fixture(tmp_path):
 
 def test_visual_query_does_not_copy_empty_page_and_submits_once(tmp_path):
     pipeline,steps,session,prompt,update=query_fixture(tmp_path)
-    session.find_text.side_effect=[ValueError("Could not find 'Ask anything' on screen."),{'x':100,'y':200}]
+    session.find_text.side_effect=[ValueError("Could not find 'Ask ChatGPT' on screen."),{'x':100,'y':200}]
     pipeline.run(steps)
     session.capture_page.assert_not_called()
     assert ''.join(c.kwargs['text'] for c in session.paste_text.call_args_list)==prompt
@@ -129,3 +129,66 @@ def test_image_is_not_pasted_into_an_unverified_composer(tmp_path):
         pipeline.run(steps)
     session.paste_image.assert_not_called()
     assert call(keys=['enter']) not in session.hotkey.call_args_list
+
+
+def test_empty_composer_accepts_caret_joined_word_with_recipe_confidence(tmp_path):
+    """Recorded OCR tokens: the caret lowered |Ask to 28, ChatGPT stayed at 91."""
+    from allotment.roboclick.desktop import text_matches, unique_match
+    recipe=read_yaml(RECIPE)
+    step=next(s for s in recipe['steps'] if s.get('command')=='desktop_find_text_any')
+    data={'text':['|Ask','ChatGPT'],'conf':[28,91],
+          'left':[696,723],'top':[410,410],'width':[25,54],'height':[18,18],
+          'block_num':[1,1],'par_num':[1,1],'line_num':[1,1]}
+    assert not text_matches(data,'Ask ChatGPT',[0,0,1800,900],exact=True)
+    matches=text_matches(data,step['texts'][0],[0,0,1800,900],
+                         min_confidence=step['confidence'],exact=step['exact'])
+    assert unique_match(matches,'composer')['box']==[696,410,777,428]
+    assert step['timeout']>=10 and step['exact'] is True
+    # It is still a full placeholder, never a bare ChatGPT brand label.
+    data['text'][0]='Other'
+    assert not text_matches(data,'Ask ChatGPT',[0,0,1800,900],min_confidence=step['confidence'],exact=True)
+    data['text'][0]='|Ask'
+    duplicate={key:values+values for key,values in data.items()}
+    duplicate['line_num']=[1,1,2,2]
+    matches=text_matches(duplicate,'Ask ChatGPT',[0,0,1800,900],min_confidence=step['confidence'],exact=True)
+    with pytest.raises(ValueError,match='found 2'):unique_match(matches,'composer')
+
+
+def test_composer_recipe_passes_local_tolerance_to_existing_primitive(tmp_path):
+    pipeline,steps,session,_,_=query_fixture(tmp_path)
+    pipeline.run(steps)
+    session.find_text.assert_called_once_with(text='Ask ChatGPT',region=[.05,.15,.95,.95],
+                                              confidence=25,timeout=10,exact=True)
+
+
+def test_accessibility_waits_for_one_page_and_ignores_embedded_documents(monkeypatch):
+    uia_element_info = pytest.importorskip('pywinauto.uia_element_info')
+    from allotment.workflow_extensions import accessibility
+
+    class Element:
+        visible = True
+        def __init__(self, role, name, parent=None):
+            self.control_type, self.name, self.parent = role, name, parent
+
+    root = Element('Window', 'Browser')
+    page = Element('Document', 'Local composer', root)
+    frame = Element('Document', 'Embedded content', Element('Pane', 'Frame', page))
+    sibling = Element('Document', 'Other page', root)
+    page.descendants = lambda **kwargs: []
+    reads = iter([[], [frame, page]])
+    root.descendants = lambda **kwargs: next(reads)
+    monkeypatch.setattr(uia_element_info, 'UIAElementInfo', lambda hwnd: root)
+    assert accessibility.snapshot(42, ['Button'])['document'] == 'Local composer'
+    root.descendants = lambda **kwargs: [sibling, frame, page]
+    assert accessibility.visible_page_documents(root) == [sibling, page]
+
+
+def test_upload_poll_tolerates_temporarily_missing_page_without_repeating_input(tmp_path):
+    from allotment.roboclick.workflow import NotReady
+    pipeline, steps, session, _, _ = query_fixture(tmp_path)
+    ready = session.capture_accessibility.return_value
+    session.capture_accessibility.side_effect = [ready, NotReady('Waiting for one readable page'), ready, ready]
+    pipeline.run(steps)
+    assert session.capture_accessibility.call_count == 4
+    session.paste_image.assert_called_once()
+    assert session.hotkey.call_args_list.count(call(keys=['enter'])) == 1

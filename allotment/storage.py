@@ -141,7 +141,11 @@ class Store:
         return self.local / "accounts" / slug(namespace) / f"{slug(user)}.yaml"
 
     def settings(self, namespace, user):
-        return read_yaml(self.settings_path(namespace, user), {"destinations": {}})
+        settings = read_yaml(self.settings_path(namespace, user), {"destinations": {}})
+        patreon = settings.get("destinations", {}).get("patreon", {})
+        if patreon.get("content_kind") == "quip":
+            patreon["content_kind"] = "post"
+        return settings
 
     def garden_lock(self, namespace, user):
         repo = self.repo(namespace, user)
@@ -238,7 +242,7 @@ class Store:
             raise ValueError("Post not found.")
         return post
 
-    def save_draft(self, namespace, user, text, uploads=(), post_id=None, keep=None, tags=None, github_repo=None, links=None):
+    def save_draft(self, namespace, user, text, uploads=(), post_id=None, keep=None, tags=None, github_repo=None, links=None, seed=None, resource_uploads=(), keep_resources=None, resource_roles=None, harvest_stls=None):
         self.profile(namespace, user)
         post_id = slug(post_id) if post_id else new_post_id()
         folder = self.draft_dir(namespace, user, post_id)
@@ -254,6 +258,27 @@ class Store:
         for upload in uploads:
             if Path(upload.filename).suffix.lower() not in MEDIA:
                 raise ValueError("Choose JPG, PNG, GIF, WebP, MP4, WebM or MOV media.")
+        from .seeds import validate_resources, save_resources, prune_resources
+        resource_uploads = validate_resources(resource_uploads)
+        project = old.get("project_source", {})
+        refreshed = []
+        changed_repo = github_repo is not None and old.get("github_repo","") != github_repo
+        if harvest_stls is not None:
+            from .project_files import CHECKOUT_DIR, PROJECTS_ROOT, harvest_into
+            if os.name == "nt":
+                git(self.repo(namespace,user),"config","--local","core.longpaths","true")
+            published = self.published(namespace,user,post_id)
+            cache_folder = folder
+            if published:
+                public_folder = inside(self.repo(namespace,user),published['path'])
+                if (public_folder / CHECKOUT_DIR).is_dir():
+                    cache_folder = public_folder
+            project, refreshed = harvest_into(github_repo, PROJECTS_ROOT or self.root.parent, folder, harvest_stls, cache_folder)
+        elif changed_repo:
+            project = {}
+        existing_resources = old.get("resources", [])
+        if harvest_stls is not None or changed_repo:
+            existing_resources = [r for r in existing_resources if not r.get("repo_path")]
         folder.mkdir(parents=True, exist_ok=True)
         source = self.repo(namespace, user) / old.get("path", "")
         for attachment in attachments:
@@ -272,11 +297,26 @@ class Store:
         post = {**old, "schema_version": 1, "id": post_id, "text": text.strip(),
                 "created_at": old.get("created_at", now()), "updated_at": now(),
                 "status": "draft", "attachments": attachments}
+        if seed is not None:
+            post.update(seed)
+        if harvest_stls is not None or changed_repo:
+            from .project_listing import apply_defaults
+            apply_defaults(post, old.get("project_source", {}).get("field_defaults", {}),
+                           project.get("field_defaults", {}))
+        if resource_uploads or old.get('resources'):
+            post['resources'] = save_resources(folder, source, existing_resources, keep_resources, resource_uploads, resource_roles or {})
+        if refreshed:
+            post['resources'] = refreshed + post.get('resources', [])
+        if project:
+            post['project_source'] = project
+        else:
+            post.pop('project_source', None)
         if tags is not None:post['tags']=tags
         if github_repo is not None:post['github_repo']=github_repo
         if links is not None:post['links']=links
         post.pop("path", None)
         write_yaml(folder / "post.yaml", post)
+        prune_resources(folder,old,post)
         return post
 
     def jobs(self, namespace, user):
@@ -316,6 +356,9 @@ class Store:
             if data.get('id') == 'whatsapp_channel' and data.get('channel_search_recovery'):
                 from .whatsapp_channel_recovery import bind
                 data = bind(data)
+            if data.get('id') == 'reddit':
+                from .reddit_fields import bind
+                data = bind(data)
             result[slug(data["id"])] = data
         return result
 
@@ -334,9 +377,10 @@ class Store:
                     if choice!='original' and choice not in attachment.get('variants',{}):
                         raise ValueError('Choose a saved image version.')
                     attachment['display_variant']=choice
-            if not post.get("text") and not post.get("attachments") and not post.get('links'):
+            if not post.get("text") and not post.get("attachments") and not post.get('links') and not any(post.get(k) for k in ('title','prompt_notes','full_post','resources')):
                 raise ValueError("Add some text or media before publishing.")
-            revision = hashlib.sha256(json.dumps({"text": post["text"], "attachments": post["attachments"], 'tags':post.get('tags',[]), 'links':post.get('links',[]),'github_repo':post.get('github_repo','')}, sort_keys=True).encode()).hexdigest()[:16]
+            from .lifecycle import revision as seed_revision
+            revision = seed_revision(post)
             states = self.destination_states(namespace, user, post_id)
             accounts = self.settings(namespace, user).get("destinations", {})
             for action in actions:
@@ -369,6 +413,8 @@ class Store:
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     if src != dst:
                         shutil.copy2(src, dst)
+            from .seeds import copy_resources
+            copy_resources(post, draft_folder if (draft_folder/"post.yaml").exists() else inside(repo,old["path"]), folder)
             public = {**post, "status": "queued" if defer_public else "published", "published_at": published_at, "revision": revision}
             public.pop("path", None)
             write_yaml(folder / "post.yaml", public)
@@ -382,6 +428,8 @@ class Store:
             job['post']['attachments']=[{**a,'file':display_file(a),'original_file':a['file']} for a in public['attachments']]
             write_yaml(self.job_path(namespace, user, job_id), job)
             if draft_folder.exists() and not defer_public:
+                from .project_files import transfer_checkouts
+                transfer_checkouts(draft_folder,folder)
                 shutil.rmtree(draft_folder)
             return job
 

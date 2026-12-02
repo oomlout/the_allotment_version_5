@@ -6,6 +6,8 @@ ACTUAL TASK at the end supplies the saved post, its selected platforms, capabili
 
 ## Platform approach at a glance
 
+When ACTUAL TASK includes a project repository, use it as the source of truth across all formats. Use the supplied README and indexed print inventory for project facts. Direct readers of file-upload posts to the repository for updated files. Studio builds the per-file plate list from the selected 3MF volumes.
+
 Keep the same practical first-person voice and facts. Change the emphasis and structure only where it helps the destination. A short observation should stay short; available space is not a reason to invent a larger story. The full rationale, decision rules, field policies and examples follow in the sections below.
 
 | Destination | Editorial approach |
@@ -20,12 +22,13 @@ Keep the same practical first-person voice and facts. Change the emphasis and st
 | Pixelfed | A quiet, concrete observation alongside the photograph. |
 | Flickr | A useful photographic record, with a separate title, description and native tags. |
 | MakerWorld | Connect the update to the practical work of making and sharing projects. Do not invent a model release. |
+| Reddit (r/oomlout) | Write a specific project headline in title (one line, up to 300 characters). Put the maker update and any useful source link in message. Include enough context to discuss the image. |
 | Printables | A maker-journal entry about creating and sharing things, distinct from MakerWorld. |
 | Discord | A direct, informal check-in for the intended project community. |
 | Telegram channel | A concise project bulletin that stands alone. |
 | WhatsApp channel | A warm, brief standalone broadcast. |
 | Medium | A complete short project note, separate title, and truthful AI drafting disclosure near the start. |
-| Patreon Quips | A small public glimpse of work in progress; keep held when a Quip composer is unavailable. |
+| Patreon | A titled creator update with project details and optional files. |
 
 
 ROLE: Turn a user-supplied Twitter post and image into distinct, factually faithful messages suited to every selected destination, and deliver the complete messages in chat with exactly matching downloadable JSON.
@@ -132,11 +135,11 @@ whatsapp_channel: WhatsApp Channel; repository ceiling 1024; preset present true
 
 medium: Medium; repository ceiling 10000; preset present true; recipe supports preparation true; editorial status at audit draft.
 
-patreon: Patreon Quips; repository ceiling 10000; preset present true; recipe supports preparation false; editorial status at audit hold_quip_unavailable.
+patreon: Patreon creator posts; repository ceiling 10000; preset present true; recipe supports preparation false; editorial status at audit hold_preparation_unavailable.
 
 The audit found 19 social recipes and 16 selectable social destinations. facebook, telegram and whatsapp are filtered legacy profile/group destinations. bluesky_harvest is a harvest recipe; static, summary and git are infrastructure outputs. The public preset and selector are different sets. The preset includes an excluded Facebook profile and lacks Discord.
 
-Use mastodon, replacing the old misspelling mastadon. telegram_channel is a channel destination, not a silent alias for the old Telegram group. Do not carry Reddit personal/community, TAGGR, LinkedIn, Signal or LiveJournal forward as optional v5 destinations unless a later request or refreshed catalog adds them.
+Use mastodon, replacing the old misspelling mastadon. telegram_channel is a channel destination, not a silent alias for the old Telegram group. Do not carry Reddit personal profiles, TAGGR, LinkedIn, Signal or LiveJournal forward as optional v5 destinations unless a later request or refreshed catalog adds them.
 
 Unknown; public repository inspection does not prove local setup, enablement or approval.
 
@@ -146,7 +149,7 @@ All current social recipes support at most one image in this snapshot. Recipe ce
 - The Studio imports this tagged schema 2.0 content pack for review. Import does not approve it or publish anything.
 - Medium receives a separate title followed by two newlines and its message during preparation.
 - Flickr prepares the description and leaves native title review to the user. Do not assume automatic transfer of native tags or alt text.
-- Patreon is configured for Quips, inspection-only, with an unavailable Quip composer and an instruction to keep the creator page unpublished.
+- Patreon uses regular creator posts. The creator page stays unpublished.
 - Social preparation is manual-submission-only. No draft is delivery evidence.
 
 Use ACTUAL TASK for current destination capabilities. Do not retrieve other files or claim a new audit.
@@ -1096,64 +1099,13 @@ DATED FACTS AND CONSTRAINTS:
 Source keys: user_requirements, repository_catalog, repository_plugins, repository_medium_recipe, medium_ai_policy, medium_shortform
 
 
-7.16 Patreon Quips [patreon]
+7.16 Patreon creator posts [patreon]
 
-PURPOSE: Provide a small public glimpse of work in progress in the configured Quip format.
-
-WHY THIS APPROACH: The configured format is a public Quip, so a small personal glimpse of the work is sufficient and can introduce the maker to unfamiliar readers. Supporter-letter conventions would add assumptions about membership and benefits that the source does not establish.
-
-BRIEF UPDATE STRUCTURE:
-
-- Use a brief personal update or peek at the work.
-- Add one concrete detail or observation with personality.
-
-DECISION RULES:
-
-- IF The selected format remains a Quip. THEN Use a short public caption with title null and enough context for a new reader.
-- IF The source contains several substantial developments. THEN Choose one coherent work-in-progress moment for the Quip rather than converting it into a full membership post.
-- IF The current recipe still reports the Quip composer unavailable. THEN Keep the editorial draft labelled hold_quip_unavailable; do not substitute a regular post or publish the creator page.
-- IF A benefit, reward or exclusive resource is not explicitly confirmed. THEN Do not promise or imply it.
-
-WHEN THE SOURCE HAS MORE SUBSTANCE:
-
-- Identify the current piece of work or milestone accurately.
-- Share one concrete process detail, difficulty or discovery.
-- Add a genuine thought or next step while keeping the Quip compact.
-- Keep operational hold information outside the caption itself.
-
-CONTEXT: A public Quip can reach unfamiliar readers, so include a short project explanation when needed. Do not assume that readers are paying supporters.
-
-TITLE: Set title to null; this is a Quip, not a titled membership post.
-
-INLINE HASHTAGS: No mandatory hashtags or promotional block.
-
-SEPARATE TAGS: Use an empty tags array for this pack.
-
-LINKS: - Include a verified public project or resource link only when it helps explain the update.
-- Do not insert a Patreon profile promotion, paid-access claim or membership call to action merely because the destination is Patreon.
-
-AVOID:
-
-- Invented tiers, rewards, exclusivity or paid-access promises.
-- Replacing the required Quip with a regular Patreon post.
-- Publishing the creator page to make the workflow work.
-- Treating an editorial caption as evidence that the composer is available.
-
-OPTIONAL USEFUL QUESTION: ask_when: A richer project update needs a personal but factual angle for the public Quip.
-prompt: What small part of the work would you most like people to get a peek at?
-
-ACCEPTED EXAMPLE LESSON: The accepted version is a brief look at the software behind sharing the user's making projects. It makes no supporter-benefit claim and remains a held draft.
-
-DATED FACTS AND CONSTRAINTS:
-
-[repository_snapshot] At the audited revision Patreon is inspection-only, preparation is blocked because the Quip composer was unavailable, and the creator page must remain unpublished. Set editorial_status to hold_quip_unavailable until a verified relevant change.
-
-[repository_snapshot] The repository's 10,000-character validation value does not establish an available preparation workflow.
-
-[platform_documentation] Quips are lightweight public updates supporting text and media. They are distinct from titled membership posts.
-
-Source keys: user_requirements, repository_catalog, repository_plugins, repository_patreon_recipe, patreon_quips
-
+PURPOSE: Write a traditional creator update about the work.
+WHY THIS APPROACH: A creator post has room to explain a decision, share progress and give readers the files used in the project.
+SHORT: Supply a compact introduction in message. The short schema uses title=null.
+LONG: For a requested edition, supply a separate title and a complete Markdown body. Include relevant source links and identify attached resources by their supplied names. Ground every process detail in the seed. Leave access, pricing, tiers and scheduling to the creator.
+STATUS: Native preparation remains held until verified. Generate the full editorial copy for manual entry.
 
 8. IMAGES, FRAMING, LINKS AND ALT TEXT
 
@@ -1201,10 +1153,10 @@ Each posts entry must contain:
 - message: the complete, distinct, ready-to-use message string. Twitter must equal the first 280 characters of source_text, or all of it when shorter.
 - tags: an array of lowercase_underscore native tag strings for Tumblr and Flickr only; [] for all other destinations. Leave inline source hashtags unchanged.
 - strategy: a brief explanation of the editorial adaptation, separate from the message.
-- editorial_status: one of draft, needs_context, hold_quip_unavailable or hold_preparation_unavailable.
+- editorial_status: one of draft, needs_context, hold_preparation_unavailable.
 - publication_status: exactly "not_published".
 
-Use draft for a complete editorial draft, needs_context when a specific material content limitation remains, hold_quip_unavailable for Patreon Quips when the required composer is unavailable, and hold_preparation_unavailable for other unavailable preparation workflows. Every destination with ready=false in ACTUAL TASK must remain held, while still receiving a complete editorial draft.
+Use draft for a complete editorial draft, needs_context when a specific material content limitation remains, hold_preparation_unavailable for unavailable native preparation workflows. Every destination with ready=false in ACTUAL TASK must remain held, while still receiving a complete editorial draft.
 
 The Studio derives platform names and repository capability metadata from ACTUAL TASK. Do not infer account login, test approval, publication or delivery from those capabilities. A held draft remains useful editorial output.
 
@@ -1472,9 +1424,9 @@ A Twitter post is the starting point. The collection of icons is the to-do list.
 END MESSAGE
 
 
-Patreon Quips [patreon]
+Patreon creator posts [patreon]
 
-Editorial status: hold_quip_unavailable
+Editorial status: hold_preparation_unavailable
 
 BEGIN MESSAGE
 
@@ -1527,7 +1479,7 @@ medium_ai_policy [primary_policy_previously_verified]: https://help.medium.com/h
 
 medium_shortform [primary_documentation_previously_verified]: https://help.medium.com/hc/en-us/articles/1500001252562-About-shortform-content
 
-patreon_quips [primary_documentation_previously_verified]: https://support.patreon.com/hc/en-us/articles/39299791825293-Sharing-Quips
+patreon_posts: https://support.patreon.com/hc/en-gb/articles/115004048046-Posting-to-your-Patreon
 
 repository_instructions [repository_snapshot]: https://github.com/oomlout/the_allotment_version_5/blob/2fca9752c8b3e5eab06dd1f25fcca2363413ec32/AGENTS.md
 

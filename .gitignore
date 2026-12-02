@@ -7,6 +7,7 @@ garden/
 allotment_static/
 website_static/dist/
 website_static/the_allotment.zip
+website_static/uplaod_zip_to_hosting_and_unzip.txt
 website_static/.export-*/
 website_static/.build.lock/
 dist/

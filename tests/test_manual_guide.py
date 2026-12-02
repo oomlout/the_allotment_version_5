@@ -20,7 +20,7 @@ def test_guide_is_requested_html_and_never_starts_a_worker(store,monkeypatch):
     assert 'ACTUAL TASK' in prompt and 'ALLOTMENT_TRANSLATION_manual-' in prompt
     assert 'unsafe()' in prompt
     assert 'Submit' in response.text or 'Submitting' in response.text
-    assert 'Platform text → Load JSON' in response.text
+    assert 'Platform drafts → Load JSON' in response.text
     assert before=={str(p) for p in store.local.rglob('*') if p.is_file()}
     assert client.get(f'/g/{NS}/{USER}/translation-guide.md').mimetype=='text/markdown'
 

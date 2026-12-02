@@ -1,15 +1,21 @@
 {% extends 'base.html' %}
+{% from 'seed_controls.html' import edit,delete_control with context %}
 
 {% block content %}
 
-<div class="page-heading"><h1>Post</h1><div class="media-actions"><a class="button secondary" href="{{ url_for('garden',namespace=namespace,user=user) }}">All posts</a><a class="button primary" href="{{ url_for('compose',namespace=namespace,user=user,post_id=post.id) }}">Edit post</a></div></div>
+<div class="page-heading"><div class="inline-field seed-title"><h1>{{ post.get("title") or "Seed" }}</h1>{{ edit('title','title') }}</div><div class="media-actions"><a class="button secondary" href="{{ url_for('garden',namespace=namespace,user=user) }}">All seeds</a><a class="button secondary" href="{{ url_for('compose',namespace=namespace,user=user,post_id=post.id) }}">Edit seed</a>{% if post.status=='draft' %}{{ delete_control(post,'seed') }}{% endif %}</div></div>
 
-<div class="post-workbench"><div><article class="panel single-post"><header class="post-top"><strong>{{ profile.display_name }}</strong><time>{{ post.created_at|date }}</time><span class="badge">{{ 'Published locally' if published else 'Draft' }}</span>{% if published and post.status=='draft' %}<span class="badge draft">Local edits</span>{% endif %}</header><p class="post-text">{{ post.text }}</p>{% include 'link_cards.html' %}
+<div class="post-workbench"><div><article class="panel single-post"><header class="post-top"><strong>{{ profile.display_name }}</strong><time>{{ post.created_at|date }}</time><span class="badge">{{ 'Published locally' if published else 'Draft' }}</span>{% if published and post.status=='draft' %}<span class="badge draft">Local edits</span>{% endif %}</header><div class="inline-field"><p class="post-text">{{ post.text or 'Short post' }}</p>{{ edit('text','short post') }}</div>{% include 'link_cards.html' %}
 
 <div class="post-media">{% for a in post.attachments %}{% if a.type=='image' %}<img src="{{ asset_url(namespace,user,post,a) }}" alt="{{ a.alt or 'Post image' }}" data-variant-preview="{{ loop.index0 }}">{% else %}<video controls src="{{ asset_url(namespace,user,post,a) }}"></video>{% endif %}{% endfor %}</div>
 
+{% set full = post.get('content_mode')=='full' %}{% set source = post.get('full_post' if full else 'prompt_notes') %}
+<details><summary>{{ 'Full post' if full else 'Prompt notes' }}</summary><div class="inline-field"><p class="post-text">{{ source or 'Add source text' }}</p>{{ edit('full_post' if full else 'prompt_notes','full post' if full else 'prompt notes') }}</div></details>
+<details><summary>Model details</summary><div class="inline-field"><dl>{% for key,value in post.get('model',{}).items() if value %}<dt>{{ model_fields.get(key,key) }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>{{ edit('model','model details') }}</div></details>
+{% if post.resources %}<details><summary>Resource files · {{ post.resources|length }}</summary><ul>{% for item in post.resources %}<li><a href="{{ url_for('seed_resource',namespace=namespace,user=user,post_id=post.id,filename=item.file) }}">{{ item.name }}</a> · {{ item.role|replace('_',' ') }}</li>{% endfor %}</ul></details>{% endif %}
 <div class="post-tags">{% for tag in catalogue if tag.id in post.get('tags',[]) %}<a href="{{ url_for('garden',namespace=namespace,user=user,tag=tag.id) }}">{{ tag.name }}</a>{% endfor %}</div>
 
+{% include 'seed_print_inventory.html' %}
 <a class="post-permalink" href="{{ url_for('post_page',namespace=namespace,user=user,post_id=post.id) }}">Permalink · {{ post.id }}</a></article>
 
 <section class="panel"><h2>Local publication</h2><form id="local-publication-form" method="post" action="{{ url_for('local_publication',namespace=namespace,user=user,post_id=post.id,action='publish' if post.status=='draft' or not published else 'unpublish') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button {{ 'primary' if post.status=='draft' or not published else 'secondary' }}">{{ 'Publish edits locally' if published and post.status=='draft' else 'Publish locally' if not published else 'Unpublish locally' }}</button></form></section></div><div>
@@ -36,5 +42,5 @@
 
 {% endblock %}
 
-{% block scripts %}<script src="{{ url_for('static',filename='post.js') }}" defer></script><script src="{{ url_for('static',filename='platform-preview.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='makerworld-category.js') }}" defer></script><script src="{{ url_for('static',filename='editions.js') }}" defer></script><script src="{{ url_for('static',filename='post.js') }}" defer></script><script src="{{ url_for('static',filename='platform-preview.js') }}" defer></script>{% endblock %}
 

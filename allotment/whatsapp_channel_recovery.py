@@ -49,4 +49,22 @@ def bind(recipe):
         return recipe
     from .preparation import PreparationSession
     PreparationSession.search_group = search_group
+    PreparationSession.visual_focus = visual_focus
     return {**recipe, 'channel_search_runtime': stamp()}
+
+
+def visual_focus(self, *args, caption_fallback=None, **kwargs):
+    if caption_fallback is None:
+        return VisualActions.visual_focus(self, *args, **kwargs)
+    if (self.recipe.get('id') != 'whatsapp_channel' or not self.account_checked
+            or not self.target_checked or not self.image_pasted or args
+            or kwargs.get('text') != 'Add a caption' or caption_fallback != 'Type an update'):
+        raise ValueError('Check the WhatsApp channel and attached image before focusing its caption.')
+    try:
+        match = self.find_text(text=kwargs['text'], region=kwargs['region'], timeout=5)
+    except ValueError as error:
+        if str(error) != "Could not find 'Add a caption' on screen. See OCR screenshots; no click made.":
+            raise
+        match = self.find_text(text=caption_fallback, region=kwargs['region'])
+    self.click_match(match)
+    self.focused = True

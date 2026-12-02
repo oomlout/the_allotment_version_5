@@ -1,0 +1,10 @@
+<input name="resources_present" type="hidden" value="1">
+{% for resource in post.get('resources',[]) %}
+{% if resource.repo_path %}<input type="hidden" name="keep_resources" value="{{ resource.file }}"><p>{{ resource.repo_path }} · {{ resource.role|replace('_',' ') }}
+{% if resource.print_profile %}<br>{{ resource.print_profile.name }}{% if resource.print_profile.description %}<br>{{ resource.print_profile.description }}{% endif %}{% endif %}</p>
+{% else %}
+<label><input type="checkbox" name="keep_resources" value="{{ resource.file }}" checked> {{ resource.name }} · {{ resource.role|replace('_',' ') }}</label>
+{% if resource.name.lower().endswith('.3mf') %}<label>Role for {{ resource.name }}
+<select name="role_{{ resource.file }}">{% for value,label in [('3mf','Unspecified 3MF'),('model','Model'),('print_profile','Print profile')] %}<option value="{{ value }}" {% if resource.role==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
+{% endif %}
+{% endfor %}

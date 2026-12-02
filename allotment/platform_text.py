@@ -50,14 +50,14 @@ def view(store,ns,user,post_id):
         'saved':bool(state.get('active')),'pending':bool(pending),'checked':bool(enabled or pending)}
 
 
-def checked_entry(key,value,recipe):
+def checked_entry(key,value,recipe,post=None):
     if not isinstance(value,dict):raise ValueError(f'{key}: expected a platform object.')
     message=value.get('message');title=value.get('title');tags=value.get('tags',[])
     if not isinstance(message,str) or not message.strip():raise ValueError(f'{key}: add text or use the original.')
     if not (title is None or isinstance(title,str)):raise ValueError(f'{key}: invalid title.')
     if key in {'medium','flickr'}:
         if not title or not title.strip():raise ValueError(f'{key}: a separate title is required.')
-    elif title is not None:raise ValueError(f'{key}: this platform has no separate title field.')
+    elif key != 'reddit' and title is not None:raise ValueError(f'{key}: this platform has no separate title field.')
     if not isinstance(tags,list) or any(not isinstance(t,str) or not re.fullmatch(r'[a-z0-9]+(?:_[a-z0-9]+)*',t) for t in tags):
         raise ValueError(f'{key}: use lowercase_underscore tags.')
     if key not in {'flickr','tumblr'} and tags:raise ValueError(f'{key}: put hashtags in the message.')
@@ -66,8 +66,11 @@ def checked_entry(key,value,recipe):
     status=value.get('editorial_status','draft')
     if status not in STATUSES:raise ValueError(f'{key}: invalid editorial status.')
     ready=bool(recipe.get('preparation_ready',recipe.get('engine')=='oomlout_roboclick'))
-    if not ready:status='hold_quip_unavailable' if key=='patreon' else 'hold_preparation_unavailable'
-    return {**platform_fields(key,title,message,recipe.get('max_chars',10000)),'tags':tags,'editorial_status':status,
+    if not ready:status='hold_preparation_unavailable'
+    media = value.get('media_file')
+    if media and (not post or media not in [a['file'] for a in post.get('attachments',[])]):
+        raise ValueError(f'{key}: choose media from this seed.')
+    return {**({'media_file': media} if media else {}), **platform_fields(key,title,message,recipe.get('max_chars',10000)),'tags':tags,'editorial_status':status,
         'publication_status':'not_published','strategy':value.get('strategy','') if isinstance(value.get('strategy',''),str) else '',
         'platform_name':recipe['name'],'repository_max_chars':recipe.get('max_chars',10000),'recipe_supports_preparation':ready}
 
@@ -90,10 +93,23 @@ def metadata_for(store,ns,user,post_id):
     return load_result(store,ns,user,post_id,selected)[1] if selected else {}
 
 
-def stage_result(store,ns,user,post_id,pack,source_revision):
+def stage_result(store,ns,user,post_id,pack,source_revision,merge=False):
     """Load captured/imported copy for editing, never select or approve it."""
     choices=catalog(store)
-    entries={key:checked_entry(key,value,choices[key]) for key,value in pack['posts'].items()}
+    from . import editions
+    post,_=current_post(store,ns,user,post_id)
+    entries={key:checked_entry(key,value,choices[key],post) for key,value in pack['posts'].items()}
+    rich=pack.get('editions',{})
+    if not isinstance(rich,dict):raise ValueError("Invalid editions.")
+    rich={k:editions.validate(k,v,post) for k,v in rich.items()}
+    if rich:
+        editions.update(store,ns,user,post_id,rich,source_revision)
+    if rich and not entries:return
+    if merge:
+        if not entries:return
+        previous=view(store,ns,user,post_id)
+        if previous['checked'] and not previous['stale']:
+            entries={**previous['entries'],**entries}
     write_yaml(pending_path(store,ns,user,post_id),{'posts':entries,'source_revision':source_revision,
         'source':pack['source'],'imported_run_id':pack.get('run_id'),'loaded_at':now(),
         'image':pack.get('image',{}),'questions':pack.get('questions',[]),'delivery_notes':pack.get('delivery_notes',[])})
@@ -108,11 +124,11 @@ def save(store,ns,user,post_id,form):
         metadata=metadata_for(store,ns,user,post_id)
         entries={}
         for key in selected:
-            entries[key]=checked_entry(key,{'message':form.get('message_'+key,''),
-                'title':form.get('title_'+key,'') if key in {'medium','flickr'} else None,
+            entries[key]=checked_entry(key,{'media_file':form.get('media_'+key),'message':form.get('message_'+key,''),
+                'title':form.get('title_'+key,'') if key in {'medium','flickr','reddit'} else None,
                 'tags':[t.strip() for t in re.split(r'[,\n]',form.get('tags_'+key,'')) if t.strip()],
                 'editorial_status':form.get('status_'+key,'draft'),
-                'strategy':metadata.get('posts',{}).get(key,{}).get('strategy','')},choices[key])
+                'strategy':metadata.get('posts',{}).get(key,{}).get('strategy','')},choices[key],post)
         persist(store,ns,user,post,entries,origin='manual',**{k:metadata[k] for k in ('image','questions','delivery_notes','imported_run_id') if k in metadata})
 
 
@@ -150,14 +166,16 @@ def import_pack(store,ns,user,post_id,raw):
         if pack.get('source_revision') and pack['source_revision']!=revision(post):
             raise ValueError('This JSON is for an older source revision. Generate versions again.')
         entries=pack.get('posts');destinations=pack.get('destinations')
-        if not isinstance(entries,dict) or not entries or not isinstance(destinations,list) or any(not isinstance(k,str) for k in destinations) or len(destinations)!=len(set(destinations)) or set(entries)!=set(destinations):
+        rich = pack.get('editions', {})
+        if not isinstance(entries,dict) or not isinstance(rich,dict) or not (entries or rich):
+            raise ValueError("JSON needs short posts or long editions.")
+        if not isinstance(destinations,list) or any(not isinstance(k,str) for k in destinations) or len(destinations)!=len(set(destinations)) or set(destinations)!=set(entries)|set(rich):
             raise ValueError('JSON posts and destinations must contain the same platform IDs.')
-        if set(entries)-set(choices):raise ValueError('JSON includes unavailable platform IDs: '+', '.join(sorted(set(entries)-set(choices))))
-        checked={key:checked_entry(key,value,choices[key]) for key,value in entries.items()}
+        if set(destinations)-set(choices):raise ValueError('JSON includes unavailable platform IDs: '+', '.join(sorted(set(destinations)-set(choices))))
         # Import is a full pack replacement: omitted destinations use the source.
         # Validate everything before any mutation; a bad entry cannot partly load.
         stage_result(store,ns,user,post_id,pack,revision(post))
-        return len(checked)
+        return len(entries)+len(rich)
 
 
 def export_pack(store,ns,user,post_id):
@@ -167,6 +185,8 @@ def export_pack(store,ns,user,post_id):
     if not state.get('active'):
         selected=read_yaml(private_folder(store,ns,user,post_id)/'selection.yaml').get('run_id')
         state=load_result(store,ns,user,post_id,selected)[1] if selected else {}
-    return {'schema_version':'2.0','post_id':post_id,'source_revision':revision(post),'source':{'text':post['text']},
-        'destinations':list(entries),'posts':entries,'image':state.get('image',{'alt_text':None}),
+    from . import editions
+    rich={k:editions.validate(k,v,post) for k,v in editions.read(store,ns,user,post_id).items() if v.get('source_revision')==revision(post)}
+    return {'editions':rich,'schema_version':'2.0','post_id':post_id,'source_revision':revision(post),'source':{'text':post['text']},
+        'destinations':list(dict.fromkeys([*entries,*rich])),'posts':entries,'image':state.get('image',{'alt_text':None}),
         'questions':state.get('questions',[]),'delivery_notes':state.get('delivery_notes',[])}

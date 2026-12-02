@@ -1,0 +1,107 @@
+# English 3D Models category menu. IDs are from MakerWorld's category URLs.
+source: https://makerworld.com/en/3d-models
+checked: '2026-11-27'
+categories:
+  3D Printer:
+    id: 900
+    children:
+      901: 3D Printer Accessories
+      902: 3D Printer Parts
+      903: Test Models
+  Art:
+    id: 100
+    children:
+      101: 2D Art
+      103: Coin & Badges
+      102: Signs & Logos
+      104: Sculptures
+      105: Other Art Models
+  Education:
+    id: 500
+    children:
+      503: Biology
+      505: Chemistry
+      501: Engineering
+      506: Geography
+      502: Mathematics
+      504: Physics & Astronomy
+      507: Other Education Models
+  Fashion:
+    id: 200
+    children:
+      201: Bags
+      202: Clothes
+      206: Earrings
+      204: Footwear
+      203: Glasses
+      208: Jewelry
+      205: Rings
+      207: Other Fashion Models
+  Hobby & DIY:
+    id: 300
+    children:
+      301: Electronics
+      303: Music
+      304: RC
+      305: Robotics
+      306: Sport & Outdoors
+      302: Vehicles
+      307: Other Hobby & DIY
+  Household:
+    id: 400
+    children:
+      401: Decor
+      403: Festivities
+      402: Garden
+      404: Office
+      405: Pets
+      406: Other House Models
+  Miniatures:
+    id: 600
+    children:
+      601: Animals
+      602: Architecture
+      603: Creatures
+      604: People
+      605: Other Miniatures
+  Props & Cosplays:
+    id: 1000
+    children:
+      1003: Costumes
+      1001: Masks & Helmets
+      1002: Cosplay Weapons
+      1004: Other Props & Cosplays
+  Tools:
+    id: 700
+    children:
+      705: Gadgets
+      703: Hand Tools
+      704: Machine Tools
+      702: Measure Tools
+      707: Medical Tools
+      701: Organizers
+      706: Other Tools
+  Toys & Games:
+    id: 800
+    children:
+      802: Board Games
+      801: Characters
+      803: Outdoor Toys
+      804: Puzzles
+      806: Construction Sets
+      805: Other Toys & Games
+  Generative 3D Model:
+    id: 2000
+    children:
+      2001: Hueforge & Lithophane
+      2002: Make My Sign
+      2003: Make My Vase
+      2004: Pixel Puzzle Maker
+      2005: Relief Sculpture Maker
+      2006: AI Scanner
+      2007: Image to Keychain
+      2008: Make My Desk Organizer
+      2009: PrintMon Maker
+      2010: Statue Maker
+      2011: Christmas Ornament Maker
+      2012: Make My Lantern

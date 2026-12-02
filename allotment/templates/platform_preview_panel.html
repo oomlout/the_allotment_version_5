@@ -10,11 +10,17 @@
 <p class="translation-message" data-preview-text>{{ value.get('message',post.text) }}</p>
 <p data-preview-tags {% if not value.get('tags') %}hidden{% endif %}>{{ value.get('tags',[])|join(', ') }}</p>
 <div class="platform-preview-images" hidden>
-{% for a in post.attachments if a.type=='image' %}
+{% for a in post.attachments if a.type=='image' and (not value.get('media_file') or value.media_file==a.file) %}
 {% set file=a.get('variants',{}).get(frame,{}).get('file',a.file) %}
 <img loading="lazy" src="{{ asset_url(namespace,user,post,{'file':file}) }}" alt="{{ a.alt or 'Post image' }}">
 {% endfor %}
 </div>
+{% if editions is defined and id in editions %}{% set article=editions[id] %}
+<details><summary>{{ edition_types[id][0] }} · {{ article.title }}</summary>
+<div class="seed-article">{{ (edition_html|default({})).get(id,'')|safe }}</div>
+{% if article.extra_files %}<ul>{% for f in article.extra_files %}<li>{{ f.split('/')|last }}</li>{% endfor %}</ul>{% endif %}
+</details>
+{% endif %}
 </article>
 {% endfor %}
 <template data-preview-original>{{ post.text }}</template>

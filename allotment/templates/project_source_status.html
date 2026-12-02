@@ -1,0 +1,1 @@
+{% if project %}<p>{{ project.source }}{% if project.local_changes %} (local changes){% endif %} · {% if project.summary %}{{ project.summary.volumes|length }} print files · {{ project.summary.plates }} plates · {{ project.summary.printed_pieces }} printed pieces{% else %}No OOBB plate index found{% endif %}</p>{% endif %}

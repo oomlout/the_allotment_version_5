@@ -1,19 +1,23 @@
 from __future__ import annotations
 
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import format_datetime
+from html import escape
 from copy import deepcopy
 import os
 import re
 import shutil
 import tempfile
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
+from xml.etree import ElementTree as ET
 import zipfile
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from .storage import inside, slug
 from .images import display_file
+from .follow_poster import write_follow_poster
 from .tags import catalogue
 
 
@@ -66,7 +70,63 @@ def theme_css(theme):
     return ':root { ' + ' '.join(values) + ' }\n'
 
 
-def package_site(store, output):
+def build_guides(stage, env, common):
+    output = stage / 'guides'
+    output.mkdir()
+    template = env.get_template('public_guide.html')
+    for filename, title, summary in [
+        ('index.html', 'How The Allotment works',
+         'The Allotment keeps each original post in a local folder, builds a static website '
+         'and prepares drafts for the social platforms where people follow you.'),
+        ('posting.html', 'Publish a post',
+         'A post starts as a seed in Studio. Publish it to your garden, then review and '
+         'share its platform drafts from your own accounts.'),
+    ]:
+        html = template.render(**common, prefix='../', guide=filename, title=title, summary=summary)
+        (output / filename).write_text(html, encoding='utf-8')
+
+
+def publication_url(value):
+    address = (value or '').strip()
+    if not address:
+        return ''
+    parsed = urlparse(address)
+    if (not public_url(address) or not parsed.hostname or parsed.username is not None
+            or parsed.query or parsed.fragment or re.search(r'[\s\\]', address)):
+        raise ValueError('Enter the public website URL, including https:// and its hosting folder.')
+    return address.rstrip('/') + '/'
+
+
+def write_rss(stage, profile, posts, base):
+    feed = ET.Element('rss', {'version': '2.0', 'xmlns:atom': 'http://www.w3.org/2005/Atom'})
+    channel = ET.SubElement(feed, 'channel')
+    ET.SubElement(channel, 'title').text = profile['display_name'] + ' · The Allotment'
+    ET.SubElement(channel, 'link').text = base
+    ET.SubElement(channel, 'description').text = profile.get('bio') or f"Posts from {profile['display_name']}"
+    ET.SubElement(channel, 'atom:link', href=base + 'feed.xml', rel='self', type='application/rss+xml')
+    for post in posts:
+        item = ET.SubElement(channel, 'item')
+        text = post.get('text') or ''
+        title = (post.get('title') or '').strip() or ' '.join(text.split())
+        ET.SubElement(item, 'title').text = title[:117].rstrip() + '…' if len(title) > 120 else title or 'Seed'
+        ET.SubElement(item, 'link').text = base + f"p/{post['id']}/index.html"
+        ET.SubElement(item, 'guid', isPermaLink='false').text = '/'.join(
+            (profile['namespace'], profile['user'], post['id']))
+        if post.get('published_at'):
+            published = datetime.fromisoformat(post['published_at'].replace('Z', '+00:00'))
+            ET.SubElement(item, 'pubDate').text = format_datetime(
+                (published if published.tzinfo else published.replace(tzinfo=timezone.utc)).astimezone(timezone.utc),
+                usegmt=True)
+        description = '<p>' + '<br>'.join(escape(text).splitlines()) + '</p>'
+        for media in post.get('attachments', []):
+            if media.get('type') == 'image':
+                path = media.get('preview') or f"{post['path']}/{display_file(media)}"
+                description += f'<img src="{escape(base + quote(path))}" alt="{escape(media.get("alt") or "")}">'
+        ET.SubElement(item, 'description').text = description
+    ET.ElementTree(feed).write(stage / 'feed.xml', encoding='utf-8', xml_declaration=True)
+
+
+def package_site(store, output, site_url=''):
     """Export the latest selected garden, with index.html at the ZIP root."""
     from .storage import lock
     export = store.root / 'website_static'
@@ -74,6 +134,7 @@ def package_site(store, output):
     with lock(export / '.build.lock'):
         stage = Path(tempfile.mkdtemp(prefix='.export-', dir=export))
         archive = stage / 'the_allotment.zip'
+        instructions = stage / 'uplaod_zip_to_hosting_and_unzip.txt'
         destination = inside(export, 'dist')
         try:
             shutil.copytree(output, stage / 'dist')
@@ -81,10 +142,19 @@ def package_site(store, output):
                 for file in sorted((stage / 'dist').rglob('*')):
                     if file.is_file():
                         bundle.write(file, file.relative_to(stage / 'dist').as_posix())
+            hosting_folder = urlparse(site_url).path or '/allotment/'
+            instructions.write_text(
+                f"1. Open your web host's file manager and go to the public {hosting_folder} folder. Create it if needed.\n"
+                "2. Upload the_allotment.zip to that folder and extract it there.\n"
+                f"3. Check that {hosting_folder}index.html exists, then visit {site_url or hosting_folder}.\n"
+                "\nTo preview the same site on your computer, open dist/index.html.\n",
+                encoding='utf-8',
+            )
             if destination.exists():
                 shutil.rmtree(destination)
             (stage / 'dist').rename(destination)
             os.replace(archive, export / 'the_allotment.zip')
+            os.replace(instructions, export / instructions.name)
         finally:
             shutil.rmtree(stage)
     return export / 'the_allotment.zip'
@@ -94,6 +164,7 @@ def build_site(store, namespace, user, overrides=None):
     """Emit a portable, relative-URL site. No Flask or JS is needed to host it."""
     repo = store.repo(namespace, user)
     profile = deepcopy(store.profile(namespace, user))
+    site_url = publication_url(profile.get('site_url'))
     posts = deepcopy(store.posts(namespace, user))
     profile['website'] = profile.get('website') if public_url(profile.get('website')) else ''
     # A later site rebuild preserves each post's last successfully sown crop.
@@ -108,6 +179,8 @@ def build_site(store, namespace, user, overrides=None):
     overrides={**saved_overrides,**(overrides or {})}
     env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"),
                       autoescape=select_autoescape(["html"]))
+    from .editions import markdown
+    env.filters["seed_markdown"] = markdown.render
     env.filters["date"] = date_label
     env.globals['display_file']=display_file
     template = env.get_template("public.html")
@@ -163,9 +236,15 @@ def build_site(store, namespace, user, overrides=None):
                     except (UnidentifiedImageError, OSError):
                         pass  # Preserve supported original media even without a preview.
         tag_list=catalogue(store,namespace,user)['tags']
-        common = {"profile": profile, "total": len(posts),'catalogue':tag_list, 'follow_links': links}
+        if site_url:
+            write_rss(stage, profile, posts, site_url)
+        common = {"profile": profile, "total": len(posts),'catalogue':tag_list, 'follow_links': links, 'has_feed': bool(site_url)}
+        build_guides(stage, env, common)
         (stage / "index.html").write_text(template.render(**common, posts=posts, prefix="", single=False), encoding="utf-8")
         (stage / 'follow').mkdir()
+        if site_url:
+            avatar = inside(stage, profile['avatar']) if profile.get('avatar') else None
+            write_follow_poster(stage / 'follow' / 'follow-poster.png', profile, links, site_url, avatar)
         (stage / 'follow' / 'index.html').write_text(env.get_template('public_follow.html').render(
             **common, prefix='../', follow=True), encoding='utf-8')
         for index, post in enumerate(posts):
@@ -186,5 +265,5 @@ def build_site(store, namespace, user, overrides=None):
         if stage.exists():
             shutil.rmtree(stage)
         raise
-    package_site(store, output)
+    package_site(store, output, site_url)
     return output

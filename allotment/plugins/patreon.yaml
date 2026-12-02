@@ -1,5 +1,5 @@
 id: patreon
-name: Patreon Quips
+name: Patreon
 badge: P
 base_url: https://www.patreon.com
 schema_version: 2
@@ -8,16 +8,15 @@ sending_enabled: false
 editable: false
 preparation_ready: false
 inspection_only: true
-verification: blocked_quip_unavailable
-content_kind: quip
+verification: manual_creator_post
+content_kind: post
 keep_page_unpublished: true
 max_chars: 10000
 max_media: 1
 media_types:
 - image
-setup_note: Creator page must remain unpublished. Current Create control opens a regular
-  post; no Quip option was found. Keep blocked until a Quip composer is available.
-  Never substitute a regular post or publish the page.
+setup_note: Prepare a titled creator post in Water seed. Copy the formatted body
+  into a regular post and review media, attachments and audience before publishing manually.
 steps:
 - command: prepare_navigate
   url: '{{ profile_url }}'

@@ -33,6 +33,10 @@ def enqueue(store,namespace,user,post_id,actions,custom=None):
         states=store.destination_states(namespace,user,post_id);accounts=store.settings(namespace,user).get('destinations',{})
         from .translations import versions_for,preparation_text,platform_message,platform_fields
         versions=versions_for(store,namespace,user,post)
+        if post.get('title') and post.get('text'):
+            for key in ('medium','reddit'):
+                if key in actions and key not in versions:
+                    versions[key]={'title':post['title'],'message':post['text'],'editorial_status':'draft'}
         versions={k:{**v,**platform_fields(k,v.get('title'),v['message'],plugins[k].get('max_chars',10000))} for k,v in versions.items()}
         for action in actions:
             state=states.get(action,{})
@@ -44,6 +48,8 @@ def enqueue(store,namespace,user,post_id,actions,custom=None):
                 translated=versions.get(action)
                 if translated and translated['editorial_status']!='draft':raise ValueError(f"{recipe['name']}: review the held translation or choose Use original.")
                 prepared_post={**post,'text':preparation_text(action,translated)} if translated else post
+                if translated and translated.get('media_file'):
+                    prepared_post['attachments']=[a for a in post['attachments'] if a['file']==translated['media_file']]
                 prepared_post={**prepared_post,'text':platform_message(action,prepared_post['text'],recipe.get('max_chars',10000))}
                 try:
                     require_approval(store,namespace,user,recipe,account,prepared_post)
@@ -61,6 +67,8 @@ def enqueue(store,namespace,user,post_id,actions,custom=None):
         for action,value in custom.items():overrides({action:value.get('framing')},allowed)
         job_id='job-'+uuid.uuid4().hex;relative=f'.allotment/snapshots/{job_id}';repo=store.repo(namespace,user);folder=inside(repo,relative)
         folder.mkdir(parents=True)
+        from .seeds import copy_resources
+        copy_resources(post,inside(repo,post['path']),folder)
         snapshot=deepcopy(post);snapshot.pop('path',None)
         for attachment in snapshot['attachments']:
             for filename in media_files(attachment):
@@ -74,6 +82,8 @@ def enqueue(store,namespace,user,post_id,actions,custom=None):
             if action in versions:
                 payload['text']=preparation_text(action,versions[action])
                 payload['translation']=deepcopy(versions[action])
+                if versions[action].get('media_file'):
+                    payload['attachments']=[a for a in payload['attachments'] if a['file']==versions[action]['media_file']]
             if action not in SOW_BUILTINS:payload['text']=platform_message(action,payload['text'],plugins[action].get('max_chars',10000))
             for attachment in payload['attachments']:
                 attachment['original_file']=attachment['file']

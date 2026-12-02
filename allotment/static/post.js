@@ -14,7 +14,13 @@
   const field=(node,name)=>node.querySelector(`[data-${name}]`);
   const selectAll=field(root,'select-all-active');
   const selectUnpublished=field(root,'select-all-unpublished');
-  const activeBoxes=()=>[...form.querySelectorAll('[name="actions"]:not(:disabled)')].filter(box=>box.value!=='git');
+  const formatFilter=field(root,'format-filter');
+  const choices=()=>[...form.querySelectorAll('[name="actions"],[name="editions"]')];
+  const eligible=()=>choices().filter(box=>!box.disabled&&box.value!=='git');
+  const inFormat=box=>!formatFilter||formatFilter.value==='all'||box.closest('[data-destination]').dataset.format===formatFilter.value;
+  const activeBoxes=()=>eligible().filter(inFormat);
+  const remembered=new Set();
+  let bulkMode='';
   const posted=box=>box.closest('[data-destination]').querySelector('[data-verdict="successful"]').getAttribute('aria-pressed')==='true';
   for(const name of ['run-wait','run-deadline']){
     if(field(progressPanel,name))continue;
@@ -51,6 +57,7 @@
     setupLink.hidden=true;render();
   }
   function selection(){
+    if(formatFilter)formatFilter.disabled=busy();
     if(selectAll){
       const boxes=activeBoxes(),selected=boxes.filter(box=>box.checked).length;
       selectAll.disabled=busy()||!boxes.length;
@@ -64,7 +71,7 @@
       selectUnpublished.checked=!!unpublished.length&&remaining.length===unpublished.length&&selected.length===remaining.length;
       selectUnpublished.indeterminate=selected.length>0&&!selectUnpublished.checked;
     }
-    const count=form.querySelectorAll('[name="actions"]:checked:not(:disabled)').length;
+    const count=choices().filter(box=>box.checked&&!box.disabled).length;
     const unpublished=root.dataset.published!=='true';
     const launchReason=busy()?'Launch in progress':pending.size>0?'Saving review…':unpublished?'Publish locally to enable Launch.':'';
     launch.disabled=!!launchReason;
@@ -83,18 +90,20 @@
       row.dataset.verdict=data.verdict;
       const current=working&&run?.platform===data.id;
       row.classList.toggle('sow-current',!!current);
-      const checkbox=row.querySelector('[name="actions"]');
+      const checkbox=row.querySelector('[name="actions"],[name="editions"]');
       const needsTest=data.needs_test??row.dataset.configured!=='true';
-      checkbox.disabled=needsTest;
-      if(needsTest)checkbox.checked=false;
+      checkbox.disabled=needsTest||(checkbox.name==='editions'&&row.dataset.configured!=='true');
+      if(checkbox.disabled)checkbox.checked=false;
       const testing=field(row,'testing-required');testing.hidden=!needsTest;
       if(data.test_url)testing.querySelector('a').href=data.test_url;
       let label=current?(run.operation||'Working'):data.label;
       if(pending.has(data.id))label='Saving review…';
-      text(field(row,'destination-status'),label);
-      row.querySelector('.check-label').title=row.dataset.configured==='true'?label:'Test required';
+      const status=field(row,'destination-status');
+      text(status,label);status.title=label;
+      row.querySelector('.check-label').title=checkbox.name==='editions'&&checkbox.disabled?'Save this edition in Platform drafts':needsTest?'Test required':label;
       const error=field(row,'destination-error');text(error,errors.get(data.id)||data.error||'');error.title=error.textContent;
       error.hidden=needsTest;
+      status.classList.toggle('sr-only',!!error.textContent||needsTest||(!current&&!pending.has(data.id)&&(!data.status||data.verdict)));
       const link=field(row,'destination-link');link.hidden=!data.url;if(data.url)link.href=data.url;
       field(row,'review').hidden=false;
       row.querySelectorAll('[data-verdict]').forEach(button=>{
@@ -189,9 +198,26 @@
       finally{flight=null;timer=setTimeout(poll,busy()?800:5000);}
     })();return flight;
   }
-  selectAll?.addEventListener('change',()=>{for(const box of activeBoxes())box.checked=selectAll.checked;selection();});
+  selectAll?.addEventListener('change',()=>{
+    bulkMode=selectAll.checked?'active':'';remembered.clear();
+    for(const box of eligible())box.checked=selectAll.checked&&inFormat(box);
+    selection();
+  });
   selectUnpublished?.addEventListener('change',()=>{
-    for(const box of activeBoxes())box.checked=selectUnpublished.checked&&!posted(box);
+    bulkMode=selectUnpublished.checked?'unpublished':'';remembered.clear();
+    for(const box of eligible())box.checked=selectUnpublished.checked&&inFormat(box)&&!posted(box);
+    selection();
+  });
+  form.addEventListener('change',event=>{
+    if(event.target.matches('[name="actions"],[name="editions"]')&&event.target.value!=='git'){
+      bulkMode='';remembered.clear();for(const box of eligible())if(box.checked)remembered.add(box.value);
+    }
+  });
+  formatFilter?.addEventListener('change',()=>{
+    if(!bulkMode&&!remembered.size)bulkMode='active';
+    for(const box of eligible()){
+      box.checked=inFormat(box)&&(bulkMode==='active'||(bulkMode==='unpublished'?!posted(box):remembered.has(box.value)));
+    }
     selection();
   });
   form.addEventListener('change',selection);
@@ -209,6 +235,11 @@
     const payload=new FormData(form);beginLaunch('launch');
     try{
       const data=await request(form.action,{method:'POST',body:payload});revision++;
+      const manual=payload.getAll('editions'),handoffs=field(root,'edition-handoffs');
+      if(handoffs){
+        for(const entry of handoffs.querySelectorAll('[data-handoff-edition]'))entry.hidden=manual.length>0&&!manual.includes(entry.dataset.handoffEdition);
+        if(manual.length)handoffs.open=true;
+      }
       run={id:data.id,status:'queued',kind:'launch',destinations:[...new Set([...payload.getAll('actions'),'static','summary'])]};
       for(const d of destinations)if(run.destinations.includes(d.id))Object.assign(d,{status:'pending',label:'Waiting',verdict:'',reviewable:false,blocked:true,error:''});
     }
@@ -235,7 +266,7 @@
       const destination=destinations.find(d=>d.id===id);if(destination){
         destination.verdict=verdict;destination.label=verdict==='successful'?'Posted — confirmed by you':'Ready to select again';destination.blocked=false;
         destination.error='';
-        if(verdict!=='successful')row.querySelector('[name="actions"]').checked=false;
+        if(verdict!=='successful')row.querySelector('[name="actions"],[name="editions"]').checked=false;
       }
       void refreshHistory(run?.id);
     }catch(error){revision++;errors.set(id,error.message);}

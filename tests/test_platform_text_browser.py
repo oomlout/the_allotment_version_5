@@ -21,7 +21,7 @@ def test_import_edit_and_saved_copy_survive_reload(studio,monkeypatch):
     expect(panel).not_to_have_attribute('open','')
     panel.locator(':scope > summary').click()
     expect(panel.get_by_text('Loaded for review. Save platform text to use it in Sow.',exact=True)).to_be_visible()
-    medium=panel.locator('[data-platform-copy="medium"]');medium.locator(':scope > summary').click()
+    medium=panel.locator('[data-platform-copy="medium"]');medium.locator(':scope > summary').click();medium.get_by_label('Edit short draft for Medium').click()
     expect(medium.get_by_label('Text for Medium',exact=True)).to_have_value(pack['posts']['medium']['message'])
     medium.get_by_label('Title for Medium',exact=True).fill('An independent title')
     medium.get_by_label('Text for Medium',exact=True).fill('A longer platform-specific description.\n\nSecond paragraph 🌱')
@@ -29,7 +29,7 @@ def test_import_edit_and_saved_copy_survive_reload(studio,monkeypatch):
     twitter.get_by_role('checkbox').uncheck()
     panel.get_by_role('button',name='Save platform text',exact=True).click()
     expect(page.get_by_text('Platform text saved for Sow.',exact=True)).to_be_visible()
-    page.reload();expect(panel).not_to_have_attribute('open','');panel.locator(':scope > summary').click();medium.locator(':scope > summary').click()
+    page.reload();expect(panel).not_to_have_attribute('open','');panel.locator(':scope > summary').click();medium.locator(':scope > summary').click();medium.get_by_label('Edit short draft for Medium').click()
     expect(medium.get_by_label('Text for Medium',exact=True)).to_have_value('A longer platform-specific description.\n\nSecond paragraph 🌱')
     assert set(versions_for(store,NS,USER,post))=={'medium'}
     assert store.draft(NS,USER,post['id'])['text']==post['text']
@@ -57,7 +57,7 @@ def test_captured_json_is_ready_in_editors_without_upload(studio,monkeypatch):
     expect(panel).not_to_have_attribute('open','')
     panel.locator(':scope > summary').click()
     expect(panel.get_by_text('Loaded for review. Save platform text to use it in Sow.',exact=True)).to_be_visible()
-    medium=panel.locator('[data-platform-copy="medium"]');medium.locator(':scope > summary').click()
+    medium=panel.locator('[data-platform-copy="medium"]');medium.locator(':scope > summary').click();medium.get_by_label('Edit short draft for Medium').click()
     expect(medium.get_by_label('Text for Medium',exact=True)).to_have_value(pack['posts']['medium']['message'])
     expect(medium.get_by_role('checkbox')).to_be_checked()
     assert versions_for(store,NS,USER,post)=={}
@@ -73,14 +73,14 @@ def test_overlong_manual_text_saves_without_browser_length_error(studio,monkeypa
     page=browser.new_page()
     page.goto(f'{origin}/g/{NS}/{USER}/p/{post["id"]}/')
     panel=page.locator('#platform-text-panel');panel.locator(':scope > summary').click()
-    medium=panel.locator('[data-platform-copy="medium"]');medium.locator(':scope > summary').click()
+    medium=panel.locator('[data-platform-copy="medium"]');medium.locator(':scope > summary').click();medium.get_by_label('Edit short draft for Medium').click()
     medium.get_by_role('checkbox').check()
     medium.get_by_label('Title for Medium',exact=True).fill('Title')
     body='Body 🌱 '*1700
     medium.get_by_label('Text for Medium',exact=True).fill(body)
     panel.get_by_role('button',name='Save platform text',exact=True).click()
     expect(page.get_by_text('Platform text saved for Sow.',exact=True)).to_be_visible()
-    page.reload();expect(panel).not_to_have_attribute('open','');panel.locator(':scope > summary').click();medium.locator(':scope > summary').click()
+    page.reload();expect(panel).not_to_have_attribute('open','');panel.locator(':scope > summary').click();medium.locator(':scope > summary').click();medium.get_by_label('Edit short draft for Medium').click()
     expect(medium.get_by_label('Text for Medium',exact=True)).to_have_value(body[:9993])
     assert store.draft(NS,USER,post['id'])['text']==post['text']
     page.close()

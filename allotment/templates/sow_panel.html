@@ -1,6 +1,15 @@
 <details open class="panel post-destinations" id="sow-panel" data-status-url="{{ url_for('sow_status',namespace=namespace,user=user,post_id=post.id) }}" data-csrf="{{ csrf }}" data-published="{{ 'true' if published and post.status!='draft' else 'false' }}">
-<summary><h2>Sow</h2></summary>
+<summary><h2>Sow seed</h2> <small class="stage-hint">Prepare posts for the selected destinations</small></summary>
 <div data-sow-progress></div>
+{% set handoffs=request.args.getlist("edition") %}{% if editions %}<details data-edition-handoffs {% if handoffs %}open{% endif %}><summary>Articles and model listings · manual editors</summary>
+{% for key,entry in editions.items() if key in edition_types %}<section data-handoff-edition="{{ key }}" {% if handoffs and key not in handoffs %}hidden{% endif %}><strong>{{ translation_destinations[key].name }} · {{ edition_types[key][0] }}</strong>
+{% if entry.source_revision==platform_text.revision %}<p>{{ entry.title }}</p>
+<button type="button" class="button secondary" data-copy-title="{{ entry.title }}">Copy title</button>
+<button type="button" class="button secondary" data-edition-copy="{{ url_for('seed_edition',namespace=namespace,user=user,post_id=post.id,key=key,format='html') }}">Copy formatted body</button>
+<a class="button secondary" href="{{ url_for('seed_edition',namespace=namespace,user=user,post_id=post.id,key=key) }}">Download files</a>
+<a class="button secondary" target="_blank" rel="noopener" href="{{ edition_types[key][2] }}">Open {{ translation_destinations[key].name }} ↗</a><span role="status" data-edition-status></span>
+{% else %}<p>Seed changed. Review this edition in Platform drafts.</p>{% endif %}</section>{% endfor %}
+</details>{% endif %}
 {% if not published or post.status=='draft' %}<p>Publish the local post or its edits before sowing.</p>{% endif %}
 <div class="sow-progress" id="job-run" {% if not current_run %}hidden{% endif %}>
 <strong id="job-run-state" role="status">{{ current_run.status|title if current_run else '' }}</strong><span id="job-run-countdown"></span>
@@ -13,21 +22,26 @@
 </form></div>
 <form method="post" data-sow-launch action="{{ url_for('launch_post',namespace=namespace,user=user,post_id=post.id) }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<label class="check-label"><input type="checkbox" data-select-all-active> Select all active</label>
-<label class="check-label"><input type="checkbox" data-select-all-unpublished> Select all unpublished</label>
+<div class="sow-selection"><label class="check-label"><input type="checkbox" aria-label="Select all active" data-select-all-active> Active</label>
+<label class="check-label"><input type="checkbox" aria-label="Select all unpublished" data-select-all-unpublished> Unpublished</label>
+<select data-format-filter aria-label="Sow format"><option value="all">All</option><option value="short_form">Short form</option><option value="long_form">Long form</option></select></div>
 <div class="destination-options">{% for d in destinations %}
-<div class="destination-option sow-destination" data-destination="{{ d.id }}" data-name="{{ d.name }}" data-configured="{{ 'true' if d.configured else 'false' }}" data-review-url="{{ url_for('sow_review',namespace=namespace,user=user,post_id=post.id,job_id=d.state.job_id or 'manual',action=d.id) }}">
-<div class="sow-destination-heading"><div class="check-label" title="{{ 'Test required' if not d.configured else d.view.label }}"><input type="checkbox" name="actions" value="{{ d.id }}" aria-label="Select {{ d.name }}" {% if d.needs_test %}disabled{% endif %}>
-{% if d.id in plugins %}<span class="platform-logo sow-logo" aria-hidden="true" style="--platform-logo:url('{{ url_for('static',filename='platform-logos/'+d.id+'.svg') }}')"></span>{% else %}<svg class="sow-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8"/></svg>{% endif %}{% if d.target %}<a class="sow-platform-name" href="{{ d.target }}" target="_blank" rel="noopener"><strong>{{ d.name }}</strong></a>{% else %}<strong>{{ d.name }}</strong>{% endif %}</div>
+<div class="destination-option sow-destination" data-destination="{{ d.id }}" data-format="{{ "long_form" if d.manual else "short_form" }}" data-name="{{ d.name }}" data-configured="{{ 'true' if d.configured else 'false' }}" data-review-url="{{ url_for('sow_review',namespace=namespace,user=user,post_id=post.id,job_id=d.state.job_id or 'manual',action=d.id) }}">
+<div class="sow-destination-heading"><div class="check-label" title="{{ 'Test required' if not d.configured else d.view.label }}"><input type="checkbox" data-sow-choice name="{{ "editions" if d.manual else "actions" }}" value="{{ d.platform if d.manual else d.id }}" aria-label="Select {{ d.name }}" {% if d.needs_test or (d.manual and not d.configured) %}disabled{% endif %}>
+{% set logo=d.platform or d.id %}{% if logo in plugins %}<span class="platform-logo sow-logo" aria-hidden="true" style="--platform-logo:url('{{ url_for('static',filename='platform-logos/'+logo+'.svg') }}')"></span>{% else %}<svg class="sow-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8"/></svg>{% endif %}{% if d.target %}<a class="sow-platform-name" href="{{ d.target }}" target="_blank" rel="noopener"><strong>{{ d.name }}</strong></a>{% else %}<strong>{{ d.name }}</strong>{% endif %}</div>
+<div class="sow-message">
+<span data-destination-status {% if not d.view.status or d.view.verdict or d.view.error or d.needs_test %}class="sr-only"{% endif %} title="{{ d.view.label }}" role="status">{{ d.view.label }}</span>
+<p class="action-error" data-destination-error {% if d.needs_test %}hidden{% endif %} title="{{ d.view.error }}">{{ d.view.error }}</p>
+<p class="action-error" data-testing-required {% if not d.needs_test %}hidden{% endif %} title="Platform needs testing. Open test"><a aria-label="Open test" href="{{ d.test_url }}">Platform needs testing. Open test</a></p>
+{% if d.manual and not d.configured %}<span title="Save this edition in Platform drafts">Save in Platform drafts</span>{% endif %}
+</div>
 <div class="sow-review" data-review>
 <button type="button" class="button secondary small" data-verdict="successful" aria-pressed="{{ 'true' if d.view.verdict=='successful' else 'false' }}" aria-label="Mark {{ d.name }} as posted" title="{{ 'Posted — confirmed by you' if d.view.verdict=='successful' else 'Mark as posted' }}">✓</button>
 <button type="button" class="button secondary small" data-verdict="unsuccessful" aria-pressed="false" aria-label="Reset {{ d.name }} for another attempt" title="Reset for another attempt">✕</button>
 </div><a data-destination-link href="{{ d.state.url or '#' }}" target="_blank" rel="noopener" aria-label="Open {{ d.name }} link" title="Open link" {% if not d.state.url %}hidden{% endif %}>↗</a></div>
-<span class="sr-only" data-destination-status role="status">{{ d.view.label }}</span>
-<p class="action-error" data-destination-error {% if d.needs_test %}hidden{% endif %} title="{{ d.view.error }}">{{ d.view.error }}</p>
-<p class="action-error" data-testing-required {% if not d.needs_test %}hidden{% endif %}>Platform needs testing. <a href="{{ d.test_url }}">Open test</a></p>
+
 </div>{% endfor %}</div>
-<details class="post-overrides"><summary>Overrides for this post</summary><div class="defaults-grid">{% for d in destinations %}<label>{{ d.name }}<select name="frame_{{ d.id }}"><option value="default">Default · {{ framing_choices[framing[d.id]] }}</option>{% for key,label in framing_choices.items() %}<option value="{{ key }}" {% if post.get('sowing_overrides',{}).get(d.id,{}).get('framing')==key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endfor %}</div><a href="{{ url_for('framing_defaults',namespace=namespace,user=user) }}">Edit platform defaults</a></details>
+<details class="post-overrides"><summary>Overrides for this post</summary><div class="defaults-grid">{% for d in destinations if not d.manual %}<label>{{ d.name }}<select name="frame_{{ d.id }}"><option value="default">Default · {{ framing_choices[framing[d.id]] }}</option>{% for key,label in framing_choices.items() %}<option value="{{ key }}" {% if post.get('sowing_overrides',{}).get(d.id,{}).get('framing')==key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endfor %}</div><a href="{{ url_for('framing_defaults',namespace=namespace,user=user) }}">Edit platform defaults</a></details>
 <div class="creation-actions">{% if not published or post.status=='draft' %}<button class="button primary" type="submit" form="local-publication-form">{{ 'Publish local edits first' if published else 'Publish locally first' }}</button>{% endif %}<button class="button primary" data-launch type="submit" {% if not published or post.status=='draft' %}disabled{% endif %}>Launch</button><span data-selection-status role="status">Select destinations.</span></div>
 <p class="sow-note">Website and summary are always built. Social posts stay unsent until you submit them manually.</p>
 <p class="action-error" data-sow-error role="alert" hidden></p>

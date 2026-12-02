@@ -1,0 +1,32 @@
+{% from 'makerworld_category.html' import picker %}
+{% set edition = editions.get(id, edition_defaults[id]) %}
+{% set form = 'edition-form-' + id %}
+<section id="edition-{{ id }}">
+  <h3>{{ edition_types[id][0] }}</h3>
+  {% if edition.source_revision and edition.source_revision != platform_text.revision %}<p class="action-error">Seed changed. Review the text and files, then save again.</p>{% endif %}
+  <div class="platform-inline"><div class="read-copy">{{ edition.title }}{% if edition.post_long %}<p>{{ edition.post_long }}</p>{% endif %}</div>
+  <details class="copy-edit"><summary class="icon-action" aria-label="Edit {{ edition_types[id][0]|lower }}" title="Edit {{ edition_types[id][0]|lower }}">{{ icon('edit') }}</summary>
+  <button class="icon-action save-field" type="submit" form="{{ form }}" title="Save {{ edition_types[id][0]|lower }}" aria-label="Save {{ edition_types[id][0]|lower }}">{{ icon('check') }}</button>
+  <label>Title<input required form="{{ form }}" name="title" value="{{ edition.title }}"></label>
+  <label>Long post (Markdown)<textarea required form="{{ form }}" rows="12" name="post_long">{{ edition.post_long }}</textarea></label>
+  <label>Tags<input form="{{ form }}" name="tags" value="{{ edition.tags|join(', ') }}"></label>
+  {% for a in post.attachments if a.type=='image' %}<label><input type="checkbox" form="{{ form }}" name="images" value="{{ a.file }}" {% if a.file in edition.images %}checked{% endif %}> {{ a.file.split('/')|last }}</label>{% endfor %}
+  {% if post.attachments|selectattr('type','equalto','image')|list %}<label>Cover image<select form="{{ form }}" name="cover"><option value="">First selected image</option>{% for a in post.attachments if a.type=='image' %}<option value="{{ a.file }}" {% if edition.cover==a.file %}selected{% endif %}>{{ a.file.split('/')|last }}</option>{% endfor %}</select></label>{% endif %}
+  {% for field,title in edition_fields[id].items() %}
+    {% if id=='makerworld' and field=='category' %}
+      {{ picker(makerworld_categories,'detail_category',edition.get('details',{}).get('category',''),form) }}
+    {% elif field in ('print_settings','assembly','attribution') %}<label>{{ title }}<textarea form="{{ form }}" name="detail_{{ field }}" rows="4">{{ edition.get('details',{}).get(field,'') }}</textarea></label>
+    {% else %}<label>{{ title }}<input form="{{ form }}" name="detail_{{ field }}" value="{{ edition.get('details',{}).get(field,'') }}"></label>{% endif %}
+  {% endfor %}
+  {% if id!='medium' %}{% for r in post.get('resources',[]) %}<label><input type="checkbox" form="{{ form }}" name="extra_files" value="{{ r.file }}" {% if r.file in edition.extra_files %}checked{% endif %}> {{ r.name }} · {{ r.role|replace('_',' ') }}</label>{% endfor %}{% endif %}
+  {% if id=='makerworld' %}<p>On MakerWorld choose Upload → Model. Review the cover photo, print profile, category, license and credits.</p>{% elif id=='patreon' %}<p>Choose Create → Post in the creator editor. Review audience access before publishing.</p>{% endif %}
+  </details></div>
+  {% if edition.source_revision==platform_text.revision %}
+  {% set endpoint=url_for('seed_edition',namespace=namespace,user=user,post_id=post.id,key=id) %}
+  <button type="button" class="button secondary" data-edition-copy="{{ endpoint }}?format=html">Copy formatted body</button>
+  <a class="button secondary" href="{{ endpoint }}?format=md">Download Markdown</a>
+  <a class="button secondary" href="{{ endpoint }}">Download draft and files</a>
+  <a class="button secondary" target="_blank" rel="noopener" href="{{ edition_types[id][2] }}">Open {{ platform.name }}</a>
+  <span role="status" data-edition-status></span>
+  {% endif %}
+</section>

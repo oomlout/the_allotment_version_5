@@ -65,7 +65,8 @@ def export_bundle(store, namespace, user, job_id):
             package = Path(__file__).parent
             shutil.copytree(package, folder / "allotment", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             target_repo = folder / "garden" / namespace / user
-            shutil.copytree(repo, target_repo, ignore=shutil.ignore_patterns(".git", ".allotment"))
+            from .project_files import CHECKOUT_DIR
+            shutil.copytree(repo, target_repo, ignore=shutil.ignore_patterns(".git", ".allotment", CHECKOUT_DIR))
             if job.get('deferred_publication'):
                 shutil.copytree(inside(repo,job['post']['path']),inside(target_repo,job['post']['path']))
             write_yaml(target_repo / ".allotment" / "queue" / f"{job_id}.yaml", portable)
@@ -82,7 +83,7 @@ def export_bundle(store, namespace, user, job_id):
             write_yaml(folder / ".local" / "accounts" / namespace / f"{user}.yaml",
                        {"destinations": {k: v for k, v in accounts.items() if k in pending}})
             (folder / "bootstrap_worker.py").write_text(BOOTSTRAP, encoding="utf-8")
-            (folder / "requirements.txt").write_text('Flask>=3.1,<4\nPyYAML>=6,<7\ntzdata>=2024.1\npsutil>=6,<8\nPyAutoGUI>=0.9.54,<1\npyperclip>=1.9,<2\nPillow>=11,<13\npytesseract>=0.3.13,<1\nopencv-python-headless>=4.10,<5\nbeautifulsoup4>=4.12,<5\npywin32>=308; sys_platform == "win32"\n', encoding="utf-8")
+            (folder / "requirements.txt").write_text('Flask>=3.1,<4\nPyYAML>=6,<7\ntzdata>=2024.1\npsutil>=6,<8\nPyAutoGUI>=0.9.54,<1\npyperclip>=1.9,<2\nPillow>=11,<13\npytesseract>=0.3.13,<1\nopencv-python-headless>=4.10,<5\nbeautifulsoup4>=4.12,<5\nmarkdown-it-py>=3,<5\npywin32>=308; sys_platform == "win32"\n', encoding="utf-8")
             (folder / "start_test_studio.bat").write_text(
                 '@echo off\nsetlocal\ncd /d "%~dp0"\n".venv\\Scripts\\python.exe" -m allotment serve\n', encoding="utf-8")
             overrides = store.local / "plugins"

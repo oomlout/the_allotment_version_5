@@ -1,0 +1,32 @@
+{% from 'base.html' import icon %}
+{% from 'makerworld_category.html' import picker %}
+
+{% macro delete_control(post, origin) %}
+<details class="draft-delete">
+  <summary class="icon-action" aria-label="Delete draft" title="Delete draft">{{ icon('trash') }}</summary>
+  <form method="post" action="{{ url_for('delete_draft',namespace=namespace,user=user,post_id=post.id) }}">
+    <strong>Delete this draft?</strong>
+    <p>{{ post.get('title') or post.text|truncate(60) or post.id }}</p>
+    {% if published %}<p>The published seed stays in your garden.</p>{% endif %}
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="updated_at" value="{{ post.updated_at }}">
+    <input type="hidden" name="origin" value="{{ origin }}"><input type="hidden" name="q" value="{{ query }}"><input type="hidden" name="tag" value="{{ selected_tag }}">
+    <button class="button danger small">Delete draft</button>
+  </form>
+</details>
+{% endmacro %}
+
+{% macro edit(field, label) -%}
+<details class="seed-edit" id="seed-{{ field }}" name="seed-editor">
+  <summary class="icon-action" aria-label="Edit {{ label }}" title="Edit {{ label }}">{{ icon('edit') }}</summary>
+  <form method="post" action="{{ url_for('edit_seed_field',namespace=namespace,user=user,post_id=post.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="field" value="{{ field }}"><input type="hidden" name="revision" value="{{ platform_text.revision }}">
+    {% if field=='model' %}
+      {{ picker(makerworld_categories,'model_category',post.get('model',{}).get('category','')) }}
+      {% for key,caption in model_fields.items() if key!='category' %}<label for="inline-{{ key }}">{{ caption }}</label><textarea id="inline-{{ key }}" name="model_{{ key }}" rows="{{ 3 if key in ['attribution','print_settings','assembly'] else 1 }}">{{ post.get('model',{}).get(key,'') }}</textarea>{% endfor %}
+    {% else %}
+      <label class="sr-only" for="inline-{{ field }}">{{ label }}</label><textarea id="inline-{{ field }}" name="value" rows="{{ 1 if field=='title' else 5 }}">{{ post.get(field,'') }}</textarea>
+    {% endif %}
+    <button class="icon-action save-field" aria-label="Save {{ label }}" title="Save {{ label }}">{{ icon('check') }}</button>
+  </form>
+</details>
+{%- endmacro %}

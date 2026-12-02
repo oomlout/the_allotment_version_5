@@ -2,10 +2,15 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="{% block description %}{{ profile.bio }}{% endblock %}"><meta name="color-scheme" content="light">
 <title>{% block title %}{{ profile.display_name }} · The Allotment{% endblock %}</title>
+{% if has_feed %}<link rel="alternate" type="application/rss+xml" title="{{ profile.display_name }} RSS feed" href="{{ prefix }}feed.xml">{% endif %}
 <link rel="stylesheet" href="{{ prefix }}assets/style.css"><link rel="stylesheet" href="{{ prefix }}assets/theme.css"><link rel="stylesheet" href="{{ prefix }}assets/custom.css">{% if profile.avatar %}<link rel="icon" href="{{ prefix }}{{ profile.avatar }}">{% endif %}
 </head><body class="layout-{{ profile.theme.layout }} density-{{ profile.theme.density }}">
 <a class="skip-link" href="#main">Skip to content</a><div class="public-shell">
-<header class="public-top"><a href="{{ prefix }}index.html" class="wordmark">{{ profile.display_name }}<span class="brand-dot" aria-hidden="true"></span></a><nav aria-label="Main navigation"><a href="{{ prefix }}index.html" {% if not follow %}aria-current="page"{% endif %}>Posts</a><a href="{{ prefix }}follow/index.html" {% if follow %}aria-current="page"{% endif %}>Follow <span aria-hidden="true">↗</span></a></nav></header>
+<header class="public-top"><a href="{{ prefix }}index.html" class="wordmark allotment-wordmark" aria-label="{{ profile.display_name }} · The Allotment home"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path stroke="currentColor" stroke-width="3.5" d="M16 1v9m0 12v9M1 16h9m12 0h9M5.4 5.4l6.4 6.4m8.4 8.4 6.4 6.4M5.4 26.6l6.4-6.4m8.4-8.4 6.4-6.4"/><circle cx="16" cy="16" r="3.8" fill="var(--accent)"/></svg>the_allotment</a><nav aria-label="Main navigation"><a href="{{ prefix }}index.html" {% if not follow and not guide %}aria-current="page"{% endif %}>Posts</a><a href="{{ prefix }}follow/index.html" {% if follow %}aria-current="page"{% endif %}>Follow <span aria-hidden="true">↗</span></a><a href="{{ prefix }}guides/index.html" {% if guide %}aria-current="location"{% endif %}>Guides</a></nav></header>
 <main id="main">{% block content %}{% endblock %}</main>
-<footer class="site-footer"><a href="{{ prefix }}index.html">{{ profile.display_name }} <span> / The Allotment</span></a><a href="{{ prefix }}follow/index.html">Follow elsewhere ↗</a></footer>
+<footer class="site-footer">
+  {% if not homepage %}{% include 'public_about.html' %}{% endif %}
+  {% if has_feed %}<a href="{{ prefix }}feed.xml">Subscribe via RSS</a>{% endif %}
+  <a href="{{ prefix }}index.html">{{ profile.display_name }} <span> / The Allotment</span></a><a href="{{ prefix }}guides/index.html">How The Allotment works</a><a href="{{ prefix }}guides/posting.html">Publish a post</a><a href="{{ prefix }}follow/index.html">Follow elsewhere ↗</a>
+</footer>
 </div></body></html>

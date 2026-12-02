@@ -18,6 +18,8 @@ def publish_snapshot(store,namespace,user,job,publication_time=None):
     published_at=(old or {}).get('published_at') or publication_time or now()
     relative=(old or {}).get('path') or f"posts/{datetime.fromisoformat(published_at):%Y/%m/%d}/{slug(post['id'])}"
     target=inside(repo,relative);target.mkdir(parents=True,exist_ok=True)
+    from .seeds import copy_resources, prune_resources
+    copy_resources(post,source,target)
     for attachment in post['attachments']:
         for filename in media_files(attachment):
             destination=inside(target,filename);destination.parent.mkdir(parents=True,exist_ok=True)
@@ -25,8 +27,11 @@ def publish_snapshot(store,namespace,user,job,publication_time=None):
             if origin!=destination:shutil.copy2(origin,destination)
     post.update(status='published',published_at=published_at,publication_queued_at=job['created_at'])
     post.pop('path',None);write_yaml(target/'post.yaml',post)
+    prune_resources(target,old,post)
     draft=store.draft_dir(namespace,user,post['id'])
     if job.get('source_draft_sha256') and (draft/'post.yaml').exists() and digest(draft/'post.yaml')==job['source_draft_sha256']:
+        from .project_files import transfer_checkouts
+        transfer_checkouts(draft,target)
         shutil.rmtree(draft)
     return f'/g/{namespace}/{user}/p/{post["id"]}/'
 

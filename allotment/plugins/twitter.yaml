@@ -38,12 +38,13 @@ steps:
   seconds: 2
 - command: prepare_visual_focus
   label: Focus the draft editor
-  text: What’s happening?
+  # The blinking caret can merge with the first word in OCR.
+  text: happening?
   region:
-  - 0.3
-  - 0.14
-  - 0.67
-  - 0.5
+  - 0.35
+  - 0.15
+  - 0.65
+  - 0.34
 - command: prepare_text
   label: Paste the fixed sample
 - command: prepare_verify_text
