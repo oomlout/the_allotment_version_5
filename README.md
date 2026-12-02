@@ -19,6 +19,14 @@ The idea is simple: your work should have a home of its own. Someone can read it
 
 The public site is plain HTML, CSS and media. The Studio runs on your computer. Social preparation uses your normal, signed-in Chrome window through the **oomlout roboclick** framework. **It leaves drafts ready for you: it does not click Post, Send, Share or Publish on a social platform.**
 
+## Watch RoboClick prepare a draft
+
+This time-lapse follows the Bluesky preparation recipe on a local practice page in a single Chrome tab. Watch the worker check the account, paste and verify the text, attach the image, then leave the draft ready for manual review.
+
+![Captioned RoboClick time-lapse showing the profile check, draft text and image preview in Chrome](docs/media/roboclick-walkthrough.gif)
+
+[Watch as MP4](docs/media/roboclick-walkthrough.mp4) · [Watch as WebM](docs/media/roboclick-walkthrough.webm)
+
 ## One post, separate destinations
 
 | Stage | What happens |
