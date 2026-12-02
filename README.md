@@ -21,7 +21,7 @@ The public site is plain HTML, CSS and media. The Studio runs on your computer. 
 
 ## Watch oomlout sow across platforms
 
-This 90-second time-lapse follows the same sample text and image through all 17 social destinations in oomlout’s garden. Each chapter shows one live Chrome tab, with captions for the action on screen. The worker checks the destination, fills the composer where available and leaves the final publishing click to the author.
+Watch the full 12-minute oomlout run in two minutes at 6× speed. All 17 destinations appear in order, including page loads, typing, uploads and checks. The view stays on the Chrome window, with stage captions and private details masked. The worker checks the destination, fills the composer where available and leaves the final publishing click to the author.
 
 [![Captioned time-lapse of oomlout preparing drafts across 17 live platform destinations](docs/media/roboclick-walkthrough.gif)](docs/media/roboclick-walkthrough.mp4)
 
@@ -35,22 +35,22 @@ This 90-second time-lapse follows the same sample text and image through all 17 
 | Start | Platform | Result |
 | --- | --- | --- |
 | 0:00 | Bluesky | Draft ready |
-| 0:06 | Discord | Draft ready |
-| 0:12 | Facebook page | Facebook requested a Page identity switch |
-| 0:16 | Flickr | Draft ready |
-| 0:22 | Instagram | Draft ready |
-| 0:28 | MakerWorld | File picker did not return control |
-| 0:33 | Mastodon | Draft ready |
-| 0:39 | Medium | Draft ready |
-| 0:44 | Patreon | Manual creator post |
-| 0:47 | Pixelfed | Draft ready |
-| 0:53 | Printables | Draft ready |
-| 0:58 | Reddit | Draft ready |
-| 1:04 | Telegram channel | Draft ready |
-| 1:09 | Threads | Draft ready |
-| 1:15 | Tumblr | Draft ready |
-| 1:20 | Twitter / X | Draft ready |
-| 1:25 | WhatsApp channel | Channel search did not find oomlout |
+| 0:08 | Discord | Draft ready |
+| 0:14 | Facebook page | Facebook requested a Page identity switch |
+| 0:20 | Flickr | Draft ready |
+| 0:29 | Instagram | Draft ready |
+| 0:38 | MakerWorld | File picker did not return control |
+| 0:45 | Mastodon | Draft ready |
+| 0:52 | Medium | Draft ready |
+| 0:59 | Patreon | Manual creator post |
+| 1:01 | Pixelfed | Draft ready |
+| 1:09 | Printables | Draft ready |
+| 1:14 | Reddit | Draft ready |
+| 1:23 | Telegram channel | Draft ready |
+| 1:30 | Threads | Draft ready |
+| 1:36 | Tumblr | Draft ready |
+| 1:43 | Twitter / X | Draft ready |
+| 1:50 | WhatsApp channel | Channel search did not find oomlout |
 
 </details>
 
