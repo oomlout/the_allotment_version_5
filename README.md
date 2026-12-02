@@ -19,13 +19,40 @@ The idea is simple: your work should have a home of its own. Someone can read it
 
 The public site is plain HTML, CSS and media. The Studio runs on your computer. Social preparation uses your normal, signed-in Chrome window through the **oomlout roboclick** framework. **It leaves drafts ready for you: it does not click Post, Send, Share or Publish on a social platform.**
 
-## Watch RoboClick prepare a draft
+## Watch oomlout sow across platforms
 
-This time-lapse follows the Bluesky preparation recipe on a local practice page in a single Chrome tab. Watch the worker check the account, paste and verify the text, attach the image, then leave the draft ready for manual review.
+This 90-second time-lapse follows the same sample text and image through all 17 social destinations in oomlout’s garden. Each chapter shows one live Chrome tab, with captions for the action on screen. The worker checks the destination, fills the composer where available and leaves the final publishing click to the author.
 
-![Captioned RoboClick time-lapse showing the profile check, draft text and image preview in Chrome](docs/media/roboclick-walkthrough.gif)
+[![Captioned time-lapse of oomlout preparing drafts across 17 live platform destinations](docs/media/roboclick-walkthrough.gif)](docs/media/roboclick-walkthrough.mp4)
 
-[Watch as MP4](docs/media/roboclick-walkthrough.mp4) · [Watch as WebM](docs/media/roboclick-walkthrough.webm)
+[Watch the chaptered MP4](docs/media/roboclick-walkthrough.mp4) · [Watch as WebM](docs/media/roboclick-walkthrough.webm)
+
+13 destinations reached a checked draft. Preparation stopped early on Facebook page, MakerWorld and WhatsApp channel. Patreon uses a manual creator-post workflow, so its chapter shows the inspection handoff. Nothing was submitted.
+
+<details>
+<summary>Chapter times</summary>
+
+| Start | Platform | Result |
+| --- | --- | --- |
+| 0:00 | Bluesky | Draft ready |
+| 0:06 | Discord | Draft ready |
+| 0:12 | Facebook page | Facebook requested a Page identity switch |
+| 0:16 | Flickr | Draft ready |
+| 0:22 | Instagram | Draft ready |
+| 0:28 | MakerWorld | File picker did not return control |
+| 0:33 | Mastodon | Draft ready |
+| 0:39 | Medium | Draft ready |
+| 0:44 | Patreon | Manual creator post |
+| 0:47 | Pixelfed | Draft ready |
+| 0:53 | Printables | Draft ready |
+| 0:58 | Reddit | Draft ready |
+| 1:04 | Telegram channel | Draft ready |
+| 1:09 | Threads | Draft ready |
+| 1:15 | Tumblr | Draft ready |
+| 1:20 | Twitter / X | Draft ready |
+| 1:25 | WhatsApp channel | Channel search did not find oomlout |
+
+</details>
 
 ## One post, separate destinations
 
