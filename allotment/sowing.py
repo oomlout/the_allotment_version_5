@@ -8,6 +8,7 @@ from .framing import defaults,overrides
 from .receipts import save_job
 from .lifecycle import revision
 from .sow_review import blocks_retry
+from . import video, video_request
 
 SOW_BUILTINS={'static':'Static website','summary':'Allotment summary','git':'Git sync'}
 SOW_AUTOMATIC=('static','summary')
@@ -38,6 +39,9 @@ def enqueue(store,namespace,user,post_id,actions,custom=None):
                 if key in actions and key not in versions:
                     versions[key]={'title':post['title'],'message':post['text'],'editorial_status':'draft'}
         versions={k:{**v,**platform_fields(k,v.get('title'),v['message'],plugins[k].get('max_chars',10000))} for k,v in versions.items()}
+        tickets={}
+        video_hashes={}
+        selections={}
         for action in actions:
             state=states.get(action,{})
             if blocks_retry(action,state,SOW_BUILTINS):
@@ -47,12 +51,16 @@ def enqueue(store,namespace,user,post_id,actions,custom=None):
                 recipe=plugins[action];account=accounts.get(action,{})
                 translated=versions.get(action)
                 if translated and translated['editorial_status']!='draft':raise ValueError(f"{recipe['name']}: review the held translation or choose Use original.")
-                prepared_post={**post,'text':preparation_text(action,translated)} if translated else post
-                if translated and translated.get('media_file'):
-                    prepared_post['attachments']=[a for a in post['attachments'] if a['file']==translated['media_file']]
+                prepared_post={**post,'text':preparation_text(action,translated)} if translated else dict(post)
+                chosen=video.select_media(post,translated,action)
+                selections[action]=[a['file'] for a in chosen]
+                prepared_post['attachments']=chosen
                 prepared_post={**prepared_post,'text':platform_message(action,prepared_post['text'],recipe.get('max_chars',10000))}
                 try:
-                    require_approval(store,namespace,user,recipe,account,prepared_post)
+                    if video.has_video(prepared_post):
+                        tickets[action]=video_request.authorize(store,namespace,user,recipe,account,prepared_post,hashes=video_hashes)
+                    else:
+                        require_approval(store,namespace,user,recipe,account,prepared_post)
                 except ValueError:
                     status=approval_status(store,namespace,user,recipe,account)
                     if not status['valid']:
@@ -82,18 +90,21 @@ def enqueue(store,namespace,user,post_id,actions,custom=None):
             if action in versions:
                 payload['text']=preparation_text(action,versions[action])
                 payload['translation']=deepcopy(versions[action])
-                if versions[action].get('media_file'):
-                    payload['attachments']=[a for a in payload['attachments'] if a['file']==versions[action]['media_file']]
+            if action in selections:
+                payload['attachments']=[a for a in payload['attachments'] if a['file'] in selections[action]]
             if action not in SOW_BUILTINS:payload['text']=platform_message(action,payload['text'],plugins[action].get('max_chars',10000))
             for attachment in payload['attachments']:
                 attachment['original_file']=attachment['file']
-                attachment['display_variant']=framing
+                attachment['display_variant']=framing if attachment['type']=='image' else 'original'
                 if attachment['type']=='image' and framing!='original':attachment['file']=attachment['variants'][framing]['file']
             payloads[action]=payload
         write_yaml(folder/'post.yaml',snapshot)
         job={'schema_version':1,'kind':'sow','deferred_publication':True,'id':job_id,'namespace':namespace,'user':user,'created_at':now(),
              'revision':revision(post),'post':{**snapshot,'path':relative},'destination_posts':payloads,
              'actions':{action:{'status':'pending','attempts':0,'url':'','error':'','framing':custom.get(action,{}).get('framing') or settings[action]} for action in actions}}
+        for key,ticket in tickets.items():
+            job['actions'][key]['framing']='original'
+            write_yaml(video_request.evidence_dir(store,job_id,key)/'video-request.yaml',ticket)
         write_yaml(store.job_path(namespace,user,job_id),job)
         return job
 
@@ -128,15 +139,22 @@ def execute(store,namespace,user,job,check_stop,on_session=None,on_action=None,o
                 commit(repo,'Sow published posts');git(repo,'push','-u','origin','main');receipt.update(status='succeeded')
             else:
                 recipe=store.plugins()[action];account=accounts.get(action,{})
-                require_approval(store,namespace,user,recipe,account,payload)
-                native=preparation if preparation.is_preparation(recipe) else browser
-                native.check_payload(recipe,account,payload,repo)
-                factory=preparation.preparation_context if native is preparation else browser.browser_context
+                factory=preparation.preparation_context if preparation.is_preparation(recipe) else browser.browser_context
+                if video.has_video(payload):
+                    ticket=video_request.start(store,namespace,user,recipe,account,payload,job['id'])
+                    native=video
+                else:
+                    require_approval(store,namespace,user,recipe,account,payload)
+                    native=preparation if preparation.is_preparation(recipe) else browser
+                    native.check_payload(recipe,account,payload,repo)
                 with factory(store,store.local/'evidence'/job['id']/action,check_stop=check_stop) as session:
                     if on_session:on_session(session,recipe,account)
                     options={'on_step':lambda index,step,phase:on_step(action,index,step,phase,len(recipe['steps']))} if on_step else {}
                     result=native.run_recipe(session,recipe,account,payload,repo,**options)
                 if result.get('sent') is not False or not (result.get('draft_checked') or result.get('prepared')):raise ValueError('No checked unsent draft was returned.')
+                if native is video:
+                    check_stop()
+                    video_request.finish(store,namespace,user,job['id'],action,ticket,result)
                 receipt.update(status='prepared',sent=False,verified=False,manual_submission_required=True)
         except Exception as error:
             receipt.update(status='failed',error=str(error));save_job(store,namespace,user,job)

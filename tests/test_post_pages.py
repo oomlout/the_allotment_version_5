@@ -157,6 +157,7 @@ def test_single_post_browser_page_launches_automatic_exports(studio):
     store,origin,browser=studio;page=browser.new_page(viewport={'width':1280,'height':900})
     base=origin+f'/g/{NS}/{USER}'
     page.goto(base+'/compose/')
+    page.get_by_role('button',name='Edit Short post',exact=True).click()
     page.get_by_label('Short post',exact=True).fill('Post page browser walkthrough')
     page.get_by_role('button',name='Plant seed',exact=True).click()
     expect(page.get_by_role('heading',name='Seed',exact=True)).to_be_visible()
@@ -176,8 +177,9 @@ def test_single_post_browser_page_launches_automatic_exports(studio):
     page.set_viewport_size({'width':1440,'height':1000})
     page.screenshot(path=str(evidence/'post-desktop.png'),full_page=True)
     page.goto(base+'/compose/')
+    page.get_by_role('button',name='Edit Short post',exact=True).click()
     page.get_by_label('Short post',exact=True).fill('Run immediately')
-    page.get_by_role('button',name='Save & view seed',exact=True).click()
+    page.get_by_role('button',name='Plant seed',exact=True).click()
     page.get_by_role('button',name='Publish locally',exact=True).click()
     assert page.locator('input[name=actions][value=static]').count()==0
     page.get_by_role('button',name='Launch',exact=True).click()

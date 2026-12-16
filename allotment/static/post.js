@@ -92,7 +92,7 @@
       row.classList.toggle('sow-current',!!current);
       const checkbox=row.querySelector('[name="actions"],[name="editions"]');
       const needsTest=data.needs_test??row.dataset.configured!=='true';
-      checkbox.disabled=needsTest||(checkbox.name==='editions'&&row.dataset.configured!=='true');
+      checkbox.disabled=!!checkbox.dataset.mediaError||needsTest||(checkbox.name==='editions'&&row.dataset.configured!=='true');
       if(checkbox.disabled)checkbox.checked=false;
       const testing=field(row,'testing-required');testing.hidden=!needsTest;
       if(data.test_url)testing.querySelector('a').href=data.test_url;
@@ -100,7 +100,7 @@
       if(pending.has(data.id))label='Saving review…';
       const status=field(row,'destination-status');
       text(status,label);status.title=label;
-      row.querySelector('.check-label').title=checkbox.name==='editions'&&checkbox.disabled?'Save this edition in Platform drafts':needsTest?'Test required':label;
+      row.querySelector('.check-label').title=checkbox.dataset.mediaError||(checkbox.name==='editions'&&checkbox.disabled?'Save this edition in Platform drafts':needsTest?'Test required':label);
       const error=field(row,'destination-error');text(error,errors.get(data.id)||data.error||'');error.title=error.textContent;
       error.hidden=needsTest;
       status.classList.toggle('sr-only',!!error.textContent||needsTest||(!current&&!pending.has(data.id)&&(!data.status||data.verdict)));

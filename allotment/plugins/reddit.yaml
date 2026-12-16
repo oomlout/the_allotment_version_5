@@ -54,8 +54,10 @@ steps:
   region: [0.19, 0.37, 0.60, 0.60]
 - command: prepare_text
   label: Fill the full post body
+  field: body
 - command: prepare_verify_text
   label: Check the post body
+  field: body
 - command: prepare_open
   label: Open the media picker
   template: attach.png

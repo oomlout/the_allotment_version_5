@@ -33,17 +33,30 @@ def register_creation(app, store, context, asset_url):
                 'sourceHash':images.digest(path),'revision':attachment_revision(attachment),
                 'width':source.width,'height':source.height,'ratios':images.RATIOS,'labels':images.LABELS,
                 'variants':attachment.get('variants',{}),'maxExport':images.MAX_EXPORT}
+        config['sources']={}
+        sources={path:(source.width,source.height,config['sourceHash'])}
+        for key in images.RATIOS:
+            crop_path=inside(folder,images.crop_source(attachment,key))
+            if crop_path not in sources:
+                crop=images.load_image(crop_path);sources[crop_path]=(crop.width,crop.height,images.digest(crop_path))
+            width,height,source_hash=sources[crop_path]
+            config['sources'][key]={'url':url_for('creation.image_source',namespace=namespace,user=user,post_id=post_id,index=index,
+                                                ratio=key if attachment.get('crop_sources',{}).get(key) else None),
+                                    'width':width,'height':height,'sha256':source_hash}
         return render_template('image_editor.html',**context(namespace,user,'compose'),post=post,index=index,
                                attachment=attachment,editor_config=config,embedded=request.args.get('embedded')=='1')
 
     @bp.get('/g/<namespace>/<user>/compose/<post_id>/media')
     def post_media(namespace,user,post_id):
-        return render_template('post_media.html',namespace=namespace,user=user,post=store.draft(namespace,user,post_id))
+        return render_template('post_media.html',namespace=namespace,user=user,post=store.draft(namespace,user,post_id),
+                               can_remove_images=not store.published(namespace,user,post_id))
 
     @bp.get('/g/<namespace>/<user>/images/<post_id>/<int:index>/source')
     def image_source(namespace,user,post_id,index):
         folder,post,attachment=draft_image(namespace,user,post_id,index)
-        image=images.load_image(inside(folder,attachment['file']))
+        ratio=request.args.get('ratio')
+        if ratio is not None and ratio not in images.RATIOS:raise ValueError('Choose a supported crop.')
+        image=images.load_image(inside(folder,images.crop_source(attachment,ratio)))
         buffer=BytesIO();image.save(buffer,'PNG');buffer.seek(0)
         return send_file(buffer,mimetype='image/png')
 

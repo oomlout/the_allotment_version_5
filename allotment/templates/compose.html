@@ -31,7 +31,8 @@
 <section class="panel composer"><h2>Post</h2>
 {{ field('seed-title','title','Title',post.get('title','')) }}
 {{ field('post-text','text','Short post',post.text,4,placeholder='Write a short update') }}
-<div class="composer-tools"><label class="upload-button">{{ icon('image') }} Add media<input type="file" name="media" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime" multiple data-files="file-summary"></label><span id="char-count">{{ post.text|length }} characters</span></div><div id="file-summary" class="file-summary" aria-live="polite"></div><div id="upload-previews" class="upload-previews"></div>
+<div class="composer-tools"><label class="upload-button">{{ icon('image') }} Add images or video<input type="file" name="media" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm,.zip,application/zip,application/x-zip-compressed" multiple data-files="file-summary"></label><span id="char-count">{{ post.text|length }} characters</span></div>
+<div id="file-summary" class="file-summary" aria-live="polite"></div><div id="upload-previews" class="upload-previews"></div>
 <div id="post-media">{% include "post_media.html" %}</div>
 </section>
 <section id="inline-image-editor" hidden><div class="section-heading"><h2>Image crops</h2><button type="button" id="close-image-editor" class="button secondary">Close editor</button></div><iframe id="image-editor-frame" title="Image crop editor" src="about:blank"></iframe></section>

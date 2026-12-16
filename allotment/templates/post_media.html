@@ -1,3 +1,28 @@
-{% if post.attachments %}<h2>Media</h2><div class="attachment-list">{% for a in post.attachments %}<article class="existing-attachment">{% if a.type == 'image' %}<img src="{{ asset_url(namespace,user,post,a) }}" alt="{{ a.alt or 'Original image' }}">{% else %}<video controls preload="metadata" src="{{ asset_url(namespace,user,post,a) }}"></video>{% endif %}
-<div class="media-actions"><label class="check-label"><input type="checkbox" name="keep_media" value="{{ a.file }}" checked> Keep {{ a.type }}</label>{% if a.type == 'image' %}<button class="button small secondary" name="intent" value="image:{{ loop.index0 }}">Edit image {{ loop.index }}</button>{% endif %}</div>
-{% if a.variants %}<div class="variant-links">{% for key,v in a.variants.items() %}<a href="{{ asset_url(namespace,user,post,v) }}" target="_blank" rel="noopener">{{ {'square':'1:1','portrait':'4:5','landscape':'16:9','story':'9:16'}.get(key,key) }}{% if v.needs_review %} · review crop{% endif %}</a>{% endfor %}</div>{% endif %}</article>{% endfor %}</div>{% endif %}
+{% from 'base.html' import icon %}
+{% if post.attachments %}
+<h2>Media</h2>
+<div class="attachment-list">
+{% for a in post.attachments %}
+<article class="existing-attachment">
+{% if a.type == 'image' %}
+  <input type="hidden" name="keep_media" value="{{ a.file }}">
+  <div class="attachment-preview">
+    <img src="{{ asset_url(namespace,user,post,a) }}" alt="{{ a.alt or 'Original image' }}">
+    {% if can_remove_images %}
+    <button class="icon-action remove-image" type="button" data-remove-image title="Remove image" aria-label="Remove image {{ loop.index }}">{{ icon('close') }}</button>
+    {% endif %}
+  </div>
+  <div class="media-actions"><button class="button small secondary" name="intent" value="image:{{ loop.index0 }}">Edit image {{ loop.index }}</button></div>
+{% else %}
+  <input type="hidden" name="keep_media" value="{{ a.file }}">
+  <div class="attachment-preview">
+    <video controls playsinline preload="metadata" src="{{ asset_url(namespace,user,post,a) }}"></video>
+    {% if can_remove_images %}<button class="icon-action remove-image" type="button" data-remove-image title="Remove video" aria-label="Remove video {{ loop.index }}">{{ icon('close') }}</button>{% endif %}
+  </div>
+  <div class="media-actions"><a href="{{ asset_url(namespace,user,post,a) }}" download>{{ a.file.split('/')|last }}</a></div>
+{% endif %}
+{% if a.variants %}<div class="variant-links">{% for key,v in a.variants.items() %}<a href="{{ asset_url(namespace,user,post,v) }}" target="_blank" rel="noopener">{{ {'square':'1:1','portrait':'4:5','landscape':'16:9','story':'9:16'}.get(key,key) }}{% if v.needs_review %} · review crop{% endif %}</a>{% endfor %}</div>{% endif %}
+</article>
+{% endfor %}
+</div>
+{% endif %}

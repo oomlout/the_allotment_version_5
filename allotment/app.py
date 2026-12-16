@@ -227,7 +227,9 @@ def create_app(root=None, testing=False, garden=None):
     @app.get("/g/<namespace>/<user>/compose/")
     @app.get("/g/<namespace>/<user>/compose/<post_id>/")
     def compose(namespace, user, post_id=None):
-        return render_template("compose.html", **compose_context(namespace, user, post_id))
+        data = compose_context(namespace, user, post_id)
+        return render_template("compose.html", **data,
+                               can_remove_images=not post_id or not store.published(namespace, user, post_id))
 
     @app.post("/g/<namespace>/<user>/save")
     def save(namespace, user):
@@ -279,7 +281,9 @@ def create_app(root=None, testing=False, garden=None):
                 filled_fields=filled,
                 project_html=render_template('project_source_status.html',project=post.get('project_source',{})),
                 resources_html=render_template('seed_resources.html',post=post),
-                media_html=render_template('post_media.html',namespace=namespace,user=user,post=post),
+                media_html=render_template('post_media.html',namespace=namespace,user=user,post=post,
+                                           can_remove_images=not store.published(namespace,user,post['id'])),
+                editor_file=post['attachments'][index]['file'] if index is not None else None,
                 editor_url=url_for('creation.image_editor',namespace=namespace,user=user,post_id=post['id'],index=index,embedded=1) if index is not None else None)
         if intent=='harvest_project':
             count=sum(bool(r.get('repo_path')) for r in post.get('resources',[]))
@@ -317,6 +321,27 @@ def create_app(root=None, testing=False, garden=None):
         states = data['destination_states']
         catalog = translation_catalog(store)
         platform_text = platform_text_view(store,namespace,user,post_id)
+        from . import video
+        data['has_video'] = video.has_video(data['post'])
+        if data['has_video']:
+            from .translations import versions_for
+            routes = video.routes()
+            data['video_routes'] = routes
+            try:
+                saved = versions_for(store,namespace,user,data['post'])
+            except ValueError:
+                saved = {}
+            for dest in data['destinations']:
+                key = dest['id']
+                if key in SOW_BUILTINS:
+                    continue
+                chosen = video.select_media(data['post'],saved.get(key),key)
+                if not any(a['type']=='video' for a in chosen):
+                    continue
+                if len(chosen)!=1:
+                    dest['media_error']='Select one file in Platform drafts'
+                elif key not in routes:
+                    dest['media_error']='Manual video only'
         for key,(label,_,target) in editions.EDITIONS.items():
             action = 'edition-'+key
             state = states.get(action,{})

@@ -92,3 +92,24 @@ def test_reddit_headline_copy_failure_restores_the_full_payload(monkeypatch):
     with pytest.raises(ValueError, match='copy failed'):
         reddit_fields.verify_text(session, field='headline')
     assert session.post is post
+
+
+def test_reddit_uses_plain_external_attribution_and_verifies_the_whole_body():
+    from types import SimpleNamespace
+    from allotment import reddit_fields
+
+    body = 'Thanks to @gadgetoid.com and @maker@mastodon.social.\nContact hi@example.com or see https://example.com/@maker.social.'
+    expected = 'Thanks to gadgetoid.com and maker@mastodon.social.\nContact hi@example.com or see https://example.com/@maker.social.'
+    post = {'text': body}
+    pasted = []
+    session = SimpleNamespace(
+        recipe={'id': 'reddit'}, post=post, account_checked=True, target_checked=True, focused=True,
+        paste_text=lambda text: pasted.append(text), capture_text=lambda name: expected,
+    )
+    reddit_fields.text(session, field='body')
+    assert pasted == [expected]
+    reddit_fields.verify_text(session, field='body')
+    assert session.text_checked and session.post is post
+    session.capture_text = lambda name: expected.replace('gadgetoid.com', 'u/gadgetoid.com')
+    with pytest.raises(ValueError, match='does not contain exactly'):
+        reddit_fields.verify_text(session, field='body')

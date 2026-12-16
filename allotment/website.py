@@ -122,6 +122,15 @@ def write_rss(stage, profile, posts, base):
             if media.get('type') == 'image':
                 path = media.get('preview') or f"{post['path']}/{display_file(media)}"
                 description += f'<img src="{escape(base + quote(path))}" alt="{escape(media.get("alt") or "")}">'
+            elif media.get('type') == 'video':
+                path = f"{post['path']}/{media['file']}"
+                url = base + quote(path)
+                description += f'<p><a href="{escape(url)}">Watch video</a></p>'
+                if item.find('enclosure') is None:
+                    file = inside(stage, path)
+                    mime = {'.mov':'video/quicktime', '.webm':'video/webm', '.mp4':'video/mp4'}
+                    ET.SubElement(item, 'enclosure', url=url, length=str(file.stat().st_size),
+                                  type=mime[file.suffix.lower()])
         ET.SubElement(item, 'description').text = description
     ET.ElementTree(feed).write(stage / 'feed.xml', encoding='utf-8', xml_declaration=True)
 

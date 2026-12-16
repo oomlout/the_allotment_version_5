@@ -37,8 +37,12 @@
     const holder=document.getElementById('upload-previews');if(!holder)return;
     urls.forEach(url=>URL.revokeObjectURL(url));urls=[];holder.replaceChildren();
     for(const file of event.target.files){
-      if(!file.type.startsWith('image/'))continue;
-      const image=document.createElement('img');image.alt=file.name;image.src=URL.createObjectURL(file);urls.push(image.src);holder.append(image);
+      const video=/\.(mp4|webm|mov)$/i.test(file.name);
+      if(!video&&!file.type.startsWith('image/'))continue;
+      const item=document.createElement(video?'video':'img');
+      if(video){item.controls=true;item.preload='metadata';item.playsInline=true;}
+      else item.alt=file.name;
+      item.src=URL.createObjectURL(file);urls.push(item.src);holder.append(item);
     }
   });
 
@@ -49,7 +53,31 @@
   window.addEventListener('pageshow',()=>{autoFill.textContent='Auto-fill files';toggleAutoFill();});
   toggleAutoFill();
   const frame=document.getElementById('image-editor-frame'),editor=document.getElementById('inline-image-editor'),message=document.getElementById('creation-status');
+  const media = document.getElementById('post-media');
   let busy=false,submitting=false;
+  let editorFile = null;
+  const removedMedia = new Set();
+  const closeEditor = () => {
+    frame.contentWindow?.allotmentImageEditor?.discardPending();
+    editor.hidden = true;
+    editorFile = null;
+    frame.src = 'about:blank';
+  };
+  const hideRemovedMedia = keep => {
+    keep.disabled = true;
+    keep.closest('.existing-attachment').querySelector('video')?.pause();
+    keep.closest('.existing-attachment').hidden = true;
+  };
+  media.addEventListener('click', event => {
+    const remove = event.target.closest('[data-remove-image]');
+    if (!remove || busy || submitting) return;
+    const keep = remove.closest('.existing-attachment').querySelector('[name=keep_media]');
+    removedMedia.add(keep.value);
+    hideRemovedMedia(keep);
+    if (keep.value === editorFile) closeEditor();
+    const next = media.querySelector('.existing-attachment:not([hidden]) [data-remove-image]');
+    (next || form.querySelector('.plant-actions button')).focus();
+  });
   frame.addEventListener('load',()=>{
     if(frame.getAttribute('src')==='about:blank')return;
     if(!frame.contentDocument?.getElementById('image-editor')){
@@ -78,6 +106,7 @@
       const data=new FormData(form);data.set('intent',intent);
       form.inert=true;
       const response=await fetch(form.action,{method:'POST',body:data,headers:{Accept:'application/json'}});
+      if(response.status===413)throw new Error('Upload too large. Keep the combined files under 250 MiB.');
       if(!response.ok){
         if(response.headers.get('Content-Type')?.includes('application/json'))throw new Error((await response.json()).error);
         const doc=new DOMParser().parseFromString(await response.text(),'text/html');
@@ -95,10 +124,17 @@
       document.getElementById('seed-resources').innerHTML=result.resources_html;
       document.getElementById('project-status').innerHTML=result.project_html;
       form.elements.resources.value='';
-      document.getElementById('post-media').innerHTML=result.media_html;
+      media.innerHTML = result.media_html;
+      if (removedMedia.size && !editor.hidden) closeEditor();
+      removedMedia.clear();
       form.querySelector('[name=media]').value='';document.getElementById('upload-previews').replaceChildren();document.getElementById('file-summary').textContent='';
+      urls.forEach(url=>URL.revokeObjectURL(url));urls=[];
       history.replaceState(null,'',result.compose_url);
-      if(result.editor_url&&intent!=='save_field'){editor.hidden=false;frame.src=result.editor_url;}
+      if (result.editor_url && intent !== 'save_field') {
+        editorFile = result.editor_file;
+        editor.hidden = false;
+        frame.src = result.editor_url;
+      }
       message.textContent='Draft saved.';
       return true;
     }catch(error){message.textContent=error.message;return false;}finally{busy=false;form.inert=false;toggleAutoFill();}
@@ -126,7 +162,10 @@
     return editing;
   }
   form.querySelectorAll('[data-plant-field]').forEach(enableField);
-  form.querySelector('[name=media]').addEventListener('change',()=>saveInline('images'));
+  form.querySelector('[name=media]').addEventListener('change',event=>{
+    const files=Array.from(event.target.files);
+    if(files.length)saveInline(files.every(f=>/\.(mp4|webm|mov)$/i.test(f.name))?'save_field':'images');
+  });
   form.addEventListener('submit',async event=>{
     if(submitting){
       if(event.submitter===autoFill)autoFill.textContent='Copying project files…';
@@ -146,17 +185,21 @@
   });
   document.getElementById('close-image-editor').addEventListener('click',async()=>{
     if(busy)return;busy=true;
-    try{if(await saveCrops()){editor.hidden=true;frame.src='about:blank';}}finally{busy=false;}
+    try{if(await saveCrops())closeEditor();}finally{busy=false;}
   });
   window.addEventListener('message',async event=>{
     if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
     if(event.data?.type==='allotment-editor-height')frame.style.height=Math.min(5000,Math.max(500,Number(event.data.height)||500))+'px';
     if(event.data?.type==='allotment-crops-saved'&&!busy){
-      const removed=new Set(Array.from(form.querySelectorAll('[name=keep_media]:not(:checked)')).map(el=>el.value));
+      const attachments = media.querySelector('.attachment-list');
       const id=form.querySelector('[name=post_id]').value,url=new URL(location.href);url.pathname=url.pathname.replace(/\/compose\/.*$/,'/compose/'+encodeURIComponent(id)+'/media');url.search='';
       const response=await fetch(url);if(!response.ok)return;
-      document.getElementById('post-media').innerHTML=await response.text();
-      form.querySelectorAll('[name=keep_media]').forEach(el=>{if(removed.has(el.value))el.checked=false;});
+      const html = await response.text();
+      if (busy || media.querySelector('.attachment-list') !== attachments) return;
+      media.innerHTML = html;
+      for (const keep of media.querySelectorAll('[name=keep_media]')) {
+        if (removedMedia.has(keep.value)) hideRemovedMedia(keep);
+      }
     }
   });
   const links=document.getElementById('post-links');

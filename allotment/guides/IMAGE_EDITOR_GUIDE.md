@@ -16,6 +16,23 @@ sliders and Original, Pop, Soft and Mono presets. Adjustments apply to all ratio
 by default; uncheck that option for separate looks. Save one crop or all four.
 Reopening a saved crop restores its framing and adjustments from the original.
 Every ratio starts centred and has an independently draggable, resizable box.
+**Add media** also accepts a ZIP of still-image crops. One ZIP becomes one image
+attachment. The importer decodes image dimensions (including EXIF orientation)
+to assign 1:1, 4:5, 16:9 and 9:16 versions, allowing 1% rounding. Filenames and
+folder names do not determine the crop. Duplicate ratios use the largest image,
+with a content hash breaking resolution ties. A non-standard image closest to
+4:3 becomes the original; without one, the largest supplied image is used.
+All readable still images are retained under generated private media paths.
+Non-image documents are ignored. Archives are limited to 200 entries and 100 MB
+unpacked; unreadable, animated or password-protected bundles are rejected before
+changing the draft.
+
+Imported crops remain byte-for-byte unchanged when saving an unedited post.
+Each supplied ratio has its own immutable editing source, so editing a portrait
+uses the supplied portrait image. Saving pending edits only writes changed or
+missing ratios. Missing ratios start centred on the original. **Save all four
+crops** explicitly exports all ratios from their individual sources.
+
 Select its ratio tab or saved thumbnail to edit it. The inline frame reuses the
 same editor and API as the standalone route; do not maintain a second crop engine.
 
@@ -61,6 +78,7 @@ no links are silently appended to their fixed text or submitted anywhere.
 
 - `creation.py`: editor and tag routes, CSRF-protected saves and stale-editor checks.
 - `images.py`: original validation, variant persistence and offline centre crops.
+- `media_zip.py`: bounded ZIP decoding, dimension matching and immutable crop sources.
 - `tags.py`: stable tag IDs, catalogue and backed-up merges.
 - `static/image-editor.js`: the only Cropper.js API adapter; canvas adjustments/export.
 - `static/creation.js`: tag filtering, creation and publishing image previews.
@@ -104,6 +122,9 @@ Publishing sets `display_variant`; absent or `original` uses the original.
 All versions travel with the canonical public post. The queued attachment's
 `file` is the selected version and `original_file` records its source attachment.
 Changing tags or generating crops alone never publishes or queues a post.
+ZIP attachments also record `crop_sources` (ratio to immutable source metadata)
+and `archive_images` (all imported images). These files travel with public copies
+and reopened drafts; each edited variant's source hash refers to its own source.
 
 ## Updating the library
 

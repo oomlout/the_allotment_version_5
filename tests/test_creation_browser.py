@@ -17,6 +17,111 @@ def sample():
     data=BytesIO();image.save(data,'PNG');return data.getvalue()
 
 
+def test_zip_upload_preserves_crops_and_edits_each_supplied_source(studio):
+    from test_media_zip import bundle
+
+    store,origin,browser=studio;page=browser.new_page(viewport={'width':1440,'height':1050})
+    errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+    page.goto(f'{origin}/g/{NS}/{USER}/compose/')
+    page.locator('input[name=media]').set_input_files({'name':'bundle.zip','mimeType':'application/zip','buffer':bundle().getvalue()})
+    editor=page.frame_locator('#image-editor-frame')
+    expect(editor.locator('#image-editor')).to_have_attribute('data-ready','true')
+    expect(editor.locator('[data-saved]')).to_have_count(4)
+    post,=store.drafts(NS,USER);attachment,=post['attachments']
+    folder=store.draft_dir(NS,USER,post['id'])
+    original_variants=attachment['variants']
+    # Inspect every source and preserve exact imported bytes when just saving.
+    for key,colour in [('square',[0,0,255]),('portrait',[255,255,0]),('landscape',[255,0,0]),('story',[0,128,0])]:
+        editor.locator(f'[data-ratio={key}]').click()
+        expect(editor.locator(f'[data-ratio={key}]')).to_have_attribute('aria-pressed','true')
+        assert editor.locator('#crop-source').evaluate('image=>{const c=document.createElement("canvas");c.width=c.height=1;c.getContext("2d").drawImage(image,0,0,1,1);return [...c.getContext("2d").getImageData(0,0,1,1).data].slice(0,3)}')==colour
+    page.get_by_role('button',name='Close editor',exact=True).click()
+    expect(page.locator('#inline-image-editor')).to_be_hidden()
+    page.get_by_role('button',name='Plant seed',exact=True).click()
+    expect(page.get_by_text('Draft saved locally.',exact=True)).to_be_visible()
+    assert store.draft(NS,USER,post['id'])['attachments'][0]['variants']==original_variants
+    page.get_by_role('link',name='Edit seed',exact=True).click()
+    page.get_by_role('button',name='Edit image 1',exact=True).click()
+    expect(editor.locator('#image-editor')).to_have_attribute('data-ready','true')
+    editor.locator('[data-ratio=story]').click()
+    expect(editor.locator('[data-ratio=story]')).to_have_attribute('aria-pressed','true')
+    editor.get_by_label('Apply adjustments to all ratios').uncheck()
+    editor.get_by_role('button',name='Mono',exact=True).click()
+    page.get_by_role('button',name='Close editor',exact=True).click()
+    expect(page.locator('#inline-image-editor')).to_be_hidden()
+    changed=store.draft(NS,USER,post['id'])['attachments'][0]
+    for key in ('square','portrait','landscape'):
+        assert changed['variants'][key]==original_variants[key]
+    assert changed['variants']['story']['recipe']['adjustments']['saturation']==0
+    assert changed['variants']['story']['source_sha256']==original_variants['story']['source_sha256']
+    for variant in original_variants.values():
+        assert digest(folder/variant['file'])==variant['source_sha256']
+    # Reopening restores the edit against the supplied story image.
+    page.get_by_role('button',name='Edit image 1',exact=True).click()
+    expect(editor.locator('#image-editor')).to_have_attribute('data-ready','true')
+    editor.locator('[data-ratio=story]').click()
+    expect(editor.locator('#adjust-saturation')).to_have_value('0')
+    assert not errors and not store.posts(NS,USER) and not store.jobs(NS,USER)
+    page.close()
+
+
+def test_seed_removes_only_selected_image_on_save(studio):
+    from allotment.lifecycle import publish_local
+
+    store,origin,browser=studio
+    page=browser.new_page()
+    page.goto(f'{origin}/g/{NS}/{USER}/compose/')
+    page.locator('input[name="media"]').set_input_files([
+        {'name':name,'mimeType':'image/png','buffer':sample()} for name in ('first.png','second.png')
+    ])
+    editor=page.frame_locator('#image-editor-frame')
+    expect(editor.locator('#image-editor')).to_have_attribute('data-ready','true')
+    seed,=store.drafts(NS,USER)
+    compose_url=page.url
+    first,second=seed['attachments']
+
+    page.get_by_role('button',name='Remove image 2',exact=True).click()
+    expect(page.locator('#post-media img:visible')).to_have_count(1)
+    assert store.draft(NS,USER,seed['id'])['attachments']==[first,second]
+    editor.get_by_role('button',name='Save this crop',exact=True).click()
+    expect(page.locator('#post-media .variant-links a')).to_have_count(1)
+    expect(page.locator('#post-media img:visible')).to_have_count(1)
+    page.get_by_role('button',name='Plant seed',exact=True).click()
+    expect(page.get_by_text('Draft saved locally.',exact=True)).to_be_visible()
+    attachment,=store.draft(NS,USER,seed['id'])['attachments']
+    assert attachment['file']==first['file']
+    assert not store.posts(NS,USER)
+
+    publish_local(store,NS,USER,seed['id'])
+    page.goto(compose_url)
+    expect(page.locator('#post-media img')).to_have_count(1)
+    expect(page.get_by_role('button',name='Remove image 1',exact=True)).to_have_count(0)
+    page.close()
+
+
+def test_seed_can_remove_last_image_with_crop_editor_open(studio):
+    store,origin,browser=studio
+    page=browser.new_page()
+    page.goto(f'{origin}/g/{NS}/{USER}/compose/')
+    page.get_by_role('button',name='Edit Short post',exact=True).click()
+    page.get_by_label('Short post',exact=True).fill('Keep the text')
+    page.locator('input[name="media"]').set_input_files(
+        {'name':'original.png','mimeType':'image/png','buffer':sample()}
+    )
+    editor=page.frame_locator('#image-editor-frame')
+    expect(editor.locator('#image-editor')).to_have_attribute('data-ready','true')
+    editor.get_by_role('button',name='Pop',exact=True).click()
+    page.get_by_role('button',name='Remove image 1',exact=True).click()
+    expect(page.locator('#inline-image-editor')).to_be_hidden()
+    expect(page.get_by_role('heading',name='Media',exact=True)).to_be_hidden()
+    page.get_by_role('button',name='Plant seed',exact=True).click()
+    expect(page.get_by_text('Draft saved locally.',exact=True)).to_be_visible()
+    seed,=store.drafts(NS,USER)
+    assert seed['text']=='Keep the text'
+    assert seed['attachments']==[]
+    page.close()
+
+
 def test_create_tag_edit_four_crops_reopen_and_choose_publish_version(studio):
     store,origin,browser=studio;page=browser.new_page(viewport={'width':1440,'height':1050});errors=[]
     page.on('pageerror',lambda error:errors.append(str(error)))

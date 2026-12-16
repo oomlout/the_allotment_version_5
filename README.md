@@ -110,6 +110,8 @@ A field’s ✓ saves the draft locally. **Plant seed** opens its Studio page wi
 
 Uploading a still image opens an editor inside the post form. Each of the four crops—**1:1**, **4:5**, **16:9** and **9:16**—starts centred and has its own draggable framing. Rotate, flip or adjust brightness, contrast and saturation, then save one crop or all four. Original media is retained. Videos and animated images stay as original attachments.
 
+**Add media** also accepts a ZIP containing image crops. Studio assigns the four crop versions by image dimensions, regardless of filenames. A supplied 4:3 image becomes the original. Saving preserves the supplied crops; each crop can be edited from its own source image. Missing ratios use centred framing from the original.
+
 ![Inline image editor with a draggable square crop, aspect-ratio tabs and quick adjustments](docs/images/image-editor.png)
 
 Default framing is configurable per platform, with overrides for individual posts. The editor uses a locally pinned Cropper.js library; the [image editor guide](allotment/guides/IMAGE_EDITOR_GUIDE.md) covers its data format and maintenance.
@@ -135,6 +137,14 @@ A successful preparation is not proof of delivery. The checkmark records **your 
 Roboclick uses ordinary mouse and keyboard input, local screenshots, OCR, image matching and keyboard/clipboard capture. It does not need browser debugging or a browser driver for social preparation. Chrome is placed in the top-left quarter and returned to 100% zoom. Leave the mouse, keyboard and clipboard idle while it runs. Use **Stop** or **F8** to interrupt; focus and input guards stop unexpected interactions. WhatsApp allows only one active web tab, so review its existing draft before preparing another.
 
 Recipes cover a growing range of platforms, but availability depends on their current calibration and your local test evidence. See the [platform repair guide](allotment/guides/AI_PLATFORM_GUIDE.md) and [preparation-only guide](allotment/guides/PREPARATION_ONLY_GUIDE.md).
+
+### Upload a video
+
+1. In **Plant seed**, choose **Add images or video**. MP4, MOV and WebM are accepted within the 250 MiB combined request limit. H.264 MP4 is a good starting point. Studio keeps the original file, including audio.
+2. **Platform drafts** lets you choose one file per short post under the pencil icon. With one video and one image, video destinations default to the clip and image-only destinations use the image. The static page keeps both. Water seed gets the video filename only, so describe the action in your notes.
+3. Publish locally, choose your approved destinations in **Sow seed** and click **Launch**. [Video destinations](allotment/plugins/video/destinations.yaml) use the clip automatically. MakerWorld uses its Community video picker and Instagram prepares a Reel. Review playback, caption and upload completion in each tab before submitting manually.
+
+The optional Windows check `python tests/desktop_video_practice.py` uses FFmpeg to make a disposable clip from the bundled image. It exercises ordinary Chrome on localhost with submission traps, writes evidence under `.local/` and grants no platform approvals.
 
 ## Build and upload your static website
 

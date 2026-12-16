@@ -24,7 +24,7 @@
 <p class="translation-note">Truncates to {{ platform.get('max_chars',10000) }} characters on save{% if id=='medium' %}, including title{% endif %}.</p>
 {% if id in ['flickr','tumblr'] %}<label>Tags for {{ platform.name }}<input name="tags_{{ id }}" value="{{ value.get('tags',[])|join(', ') }}" placeholder="tag_one, tag_two"></label>{% endif %}
 <label>Readiness for {{ platform.name }}<select name="status_{{ id }}">{% for status in platform_text.statuses if status!="hold_quip_unavailable" or value.get("editorial_status")==status %}<option value="{{ status }}" {% if value.get('editorial_status','draft')==status %}selected{% endif %}>{{ {'draft':'Ready for preparation','needs_context':'Needs context','hold_quip_unavailable':'Quip unavailable','hold_preparation_unavailable':'Preparation unavailable'}[status] }}</option>{% endfor %}</select></label>
-{% if post.attachments %}<label>Media for short post<select name="media_{{ id }}"><option value="">Seed media</option>{% for a in post.attachments %}<option value="{{ a.file }}" {% if value.get('media_file')==a.file %}selected{% endif %}>{{ loop.index }} · {{ a.file.split('/')|last }}</option>{% endfor %}</select></label>{% endif %}
+{% if post.attachments %}<label>Media for short post<select name="media_{{ id }}"><option value="">Seed media</option>{% for a in post.attachments %}<option value="{{ a.file }}" {% if value.get('media_file')==a.file %}selected{% endif %}>{{ loop.index }} · {{ a.type|title }} · {{ a.file.split('/')|last }}</option>{% endfor %}</select></label>{% endif %}
 </details></div>
 {% if id in edition_types %}{% include 'edition_editor.html' %}{% endif %}
 {% if value.get('strategy') %}<details><summary>Editorial note</summary><p>{{ value.strategy }}</p></details>{% endif %}

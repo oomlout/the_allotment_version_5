@@ -255,9 +255,13 @@ class Store:
             attachments = [a for a in attachments if a["file"] in keep]
         # Validate the entire upload set before touching the previous draft.
         uploads = [u for u in uploads if u and u.filename]
+        from .media_zip import read_crop_zip, save_crop_zip
+        crop_bundles = {}
         for upload in uploads:
-            if Path(upload.filename).suffix.lower() not in MEDIA:
-                raise ValueError("Choose JPG, PNG, GIF, WebP, MP4, WebM or MOV media.")
+            if Path(upload.filename).suffix.lower() == '.zip':
+                crop_bundles[id(upload)] = read_crop_zip(upload.stream)
+            elif Path(upload.filename).suffix.lower() not in MEDIA:
+                raise ValueError("Choose JPG, PNG, GIF, WebP, MP4, WebM, MOV or an image ZIP.")
         from .seeds import validate_resources, save_resources, prune_resources
         resource_uploads = validate_resources(resource_uploads)
         project = old.get("project_source", {})
@@ -289,7 +293,15 @@ class Store:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(inside(source, filename), target)
         for upload in uploads:
-            filename = f"{uuid.uuid4().hex[:10]}-{secure_filename(upload.filename) or 'media'}"
+            if id(upload) in crop_bundles:
+                attachments.append(save_crop_zip(folder, crop_bundles[id(upload)]))
+                continue
+            basename = secure_filename(upload.filename)
+            suffix = Path(upload.filename).suffix.lower()
+            if Path(basename).suffix.lower() != suffix:
+                # Sanitising a non-Latin filename can leave just "mp4".
+                basename = 'media' + suffix
+            filename = f"{uuid.uuid4().hex[:10]}-{basename}"
             target = folder / "media" / filename
             target.parent.mkdir(parents=True, exist_ok=True)
             upload.save(target)

@@ -2,11 +2,16 @@
 from contextlib import contextmanager
 import hashlib
 from pathlib import Path
+import re
 
 from .preparation import PreparationSession
 
 _text = PreparationSession.text
 _verify = PreparationSession.verify_text
+
+# A federated or dotted @handle is not a Reddit user reference. Reddit's
+# rich editor may convert it to u/… while pasting. Use plain attribution.
+_EXTERNAL_HANDLE = re.compile(r"(?<![\w/@.:?=&%#-])@([\w-]+(?:[.@][\w-]+)+)")
 
 
 def single_line_title(source):
@@ -24,13 +29,14 @@ def headline(post):
 
 
 @contextmanager
-def headline_field(session, field):
-    if field != 'headline' or session.recipe.get('id') != 'reddit':
-        raise ValueError('This field belongs to the Reddit headline editor.')
+def reddit_field(session, field):
+    if field not in ('body', 'headline') or session.recipe.get('id') != 'reddit':
+        raise ValueError('This field belongs to the Reddit draft editor.')
     if not session.account_checked or not session.target_checked:
-        raise ValueError('Check the Reddit account and subreddit before entering a headline.')
+        raise ValueError('Check the Reddit account and subreddit before editing the draft.')
     post = session.post
-    session.post = {**post, 'text': headline(post)}
+    value = headline(post) if field == 'headline' else post['text']
+    session.post = {**post, 'text': _EXTERNAL_HANDLE.sub(r'\1', value)}
     try:
         yield
     finally:
@@ -40,17 +46,18 @@ def headline_field(session, field):
 def text(self, *, field=None):
     if field is None:
         return _text(self)
-    with headline_field(self, field):
+    with reddit_field(self, field):
         return _text(self)
 
 
 def verify_text(self, select_all=1, *, field=None):
     if field is None:
         return _verify(self, select_all)
-    with headline_field(self, field):
+    with reddit_field(self, field):
         _verify(self, select_all)
     # Finish requires a separate copy-back of the full post body.
-    self.text_checked = False
+    if field == 'headline':
+        self.text_checked = False
 
 
 def bind(recipe):

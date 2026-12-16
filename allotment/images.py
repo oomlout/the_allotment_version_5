@@ -39,7 +39,14 @@ def load_image(source):
 
 
 def media_files(attachment):
-    return list(dict.fromkeys([attachment['file'],*([attachment['original_file']] if attachment.get('original_file') else []),*[v['file'] for v in attachment.get('variants',{}).values()]]))
+    return list(dict.fromkeys([attachment['file'],*([attachment['original_file']] if attachment.get('original_file') else []),
+        *[v['file'] for v in attachment.get('variants',{}).values()],
+        *[v['file'] for v in attachment.get('crop_sources',{}).values()],
+        *[v['file'] for v in attachment.get('archive_images',[])]]))
+
+
+def crop_source(attachment, key):
+    return attachment.get('crop_sources',{}).get(key,{}).get('file',attachment['file'])
 
 
 def display_file(attachment):
@@ -91,7 +98,7 @@ def save_variants(folder, post, index, source_hash, exports, recipes):
         relative=f"media/variants/{hashlib.sha256(attachment['file'].encode()).hexdigest()[:12]}/{key}-{uuid.uuid4().hex[:12]}.jpg"
         output=inside(folder,relative);output.parent.mkdir(parents=True,exist_ok=True)
         image.save(output,'JPEG',quality=92,optimize=True)
-        variants[key]={'file':relative,'width':image.width,'height':image.height,'source_sha256':source_hash,
+        variants[key]={'file':relative,'width':image.width,'height':image.height,'source_sha256':digest(inside(folder,crop_source(attachment,key))),
                        'recipe':recipe,'created_at':now(),'needs_review':False}
     result['updated_at']=now();result.pop('path',None)
     write_yaml(Path(folder)/'post.yaml',result)

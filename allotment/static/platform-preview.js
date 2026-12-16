@@ -10,6 +10,13 @@
       const editor=form?.querySelector(`[data-platform-copy="${id}"]`);
       if(!editor)continue;
       const custom=editor.querySelector('[name="platforms"]').checked;
+      const preferred=card.querySelectorAll(card.dataset.prefer==='video'?'video[data-preview-file]':'img[data-preview-file]');
+      const selected=(custom && editor.querySelector('select[name^="media_"]')?.value) ||
+        (card.dataset.prefer && preferred.length===1 && preferred[0].dataset.previewFile);
+      for(const item of card.querySelectorAll('[data-preview-file]')){
+        item.hidden=!!selected && item.dataset.previewFile!==selected;
+        if(item.hidden && item.tagName==='VIDEO')item.pause();
+      }
       card.querySelector('[data-preview-text]').textContent=custom?editor.querySelector('textarea').value:original;
       for(const field of ['title','tags']){
         const target=card.querySelector(`[data-preview-${field}]`);
@@ -20,7 +27,9 @@
   }
   function showImages(){
     panel.querySelectorAll('.platform-preview-images').forEach(group=>group.hidden=!images.checked);
+    if(!images.checked||!panel.open)panel.querySelectorAll('video').forEach(item=>item.pause());
   }
+  panel.addEventListener('toggle',showImages);
   // A browser history restore can restore <details open>; opening is manual only.
   function resetPreview(){
     panel.open=false;

@@ -214,7 +214,8 @@ def test_static_html_escapes_text_and_resolves_relative_assets(store):
     for file in output.rglob("*.html"):
         html = file.read_text(encoding="utf-8")
         assert '<script>alert' not in html
-        if file.parent.name != 'follow':
+        # The standalone guides and follow page do not render seed text.
+        if file.parent.name not in {'follow', 'guides'}:
             assert '&lt;script&gt;' in html
         parser = Links(); parser.feed(html)
         assert all((file.parent / link).is_file() for link in parser.links)
